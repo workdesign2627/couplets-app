@@ -11,7 +11,7 @@ android {
     namespace = "com.example.couplets"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.example.couplets"
+        applicationId "com.example.thelastword"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "0.9.0-beta.1"
