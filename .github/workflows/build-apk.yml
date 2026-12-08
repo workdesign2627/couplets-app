@@ -14,7 +14,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install
+      - run: npm install 
+      - run: npx -y @capacitor/assets generate --android --icon icon.png
       - run: npx cap sync android
       - run: |
           cd android
