@@ -1,3 +1,4 @@
+const root = document.getElementById('app');
 /* The Last Word prototype UI. Everything runs on the device: no accounts, no servers, no tracking. */
 {
 'use strict';
