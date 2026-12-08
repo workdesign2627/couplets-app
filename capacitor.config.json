@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.couplets",
+  "appName": "Couplets",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

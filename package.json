@@ -1,0 +1,27 @@
+{
+  "name": "couplets",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Couplets: an offline vocabulary game for couples, wrapped for iPhone and Android with Capacitor.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node tools/test_engine.js data/couplets_words_10000.json",
+    "serve": "python3 -m http.server 8765 --directory www",
+    "app-id": "node tools/set-app-id.mjs",
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1",
+    "@capacitor/preferences": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}
