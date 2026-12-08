@@ -1,9 +1,9 @@
-/* Couplets prototype UI. Everything runs on the device: no accounts, no servers, no tracking. */
+/* The Last Word prototype UI. Everything runs on the device: no accounts, no servers, no tracking. */
 {
 'use strict';
-const E = window.CoupletsEngine, F = E.F;
+const E = window.The Last WordEngine, F = E.F;
 const root = document.getElementById('app');
-const KEY = 'couplets-prototype-v1';
+const KEY = 'The Last Word-prototype-v1';
 const POS = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
 let DB = [];
 let app = null;
@@ -136,8 +136,8 @@ window.addEventListener('pagehide', flushSave);
 // and restore on another phone. With a passphrase (12+ characters) the code is locked: PBKDF2-SHA-256 with
 // 600,000 rounds turns the passphrase into an AES-256-GCM key, and the round count travels in the code so
 // older codes keep opening if it changes. A device that can't encrypt makes no code at all rather than an
-// unlocked one. Older codes (COUPLETS-BACKUP: and the reviewed kit's COUPLETS-ENC1:) still restore.
-const CODE_PLAIN = 'COUPLETS-BACKUP2:', CODE_LOCKED = 'COUPLETS-LOCKED2:', CODE_V1 = 'COUPLETS-BACKUP:', CODE_ENC1 = 'COUPLETS-ENC1:';
+// unlocked one. Older codes (The Last Word-BACKUP: and the reviewed kit's The Last Word-ENC1:) still restore.
+const CODE_PLAIN = 'The Last Word-BACKUP2:', CODE_LOCKED = 'The Last Word-LOCKED2:', CODE_V1 = 'The Last Word-BACKUP:', CODE_ENC1 = 'The Last Word-ENC1:';
 const ROUNDS = 600000, MIN_PASS = 12, MAX_CODE = 16000000, MAX_SAVE_BYTES = 32000000;
 const canLock = () => !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues);
 const canZip = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
@@ -293,7 +293,7 @@ function speak(text) {
 function voiceSettings() {
   const cur = chosenVoice(), natural = voices.some(v => /premium|enhanced|natural|neural/i.test(v.name));
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
-  if (!voices.length) return `<p class="small muted">Couplets uses only voices stored on this device, so words are never sent anywhere to be read aloud. No English voice has been found yet: ${apple ? 'download one in Settings: Accessibility, Read &amp; Speak (called Spoken Content before iOS 26), Voices, English' : "add an English voice in your device's text-to-speech settings and download it for offline use"}, then come back here.</p>`;
+  if (!voices.length) return `<p class="small muted">The Last Word uses only voices stored on this device, so words are never sent anywhere to be read aloud. No English voice has been found yet: ${apple ? 'download one in Settings: Accessibility, Read &amp; Speak (called Spoken Content before iOS 26), Voices, English' : "add an English voice in your device's text-to-speech settings and download it for offline use"}, then come back here.</p>`;
   return `${voices.length > 1 ? `<label for="s-voice">Voice</label><select id="s-voice">${voices.map(v => `<option value="${esc(v.voiceURI)}" ${v === cur ? 'selected' : ''}>${esc(voiceLabel(v))}</option>`).join('')}</select>` : ''}
     <div class="row" style="margin-top:10px"><button class="chip ${!app.voiceSlow ? 'right' : ''}" data-a="vslow" data-v="0">Normal speed</button><button class="chip ${app.voiceSlow ? 'right' : ''}" data-a="vslow" data-v="1">Slower</button></div>
     <button class="btn ghost sm" style="margin-top:10px" data-a="vtest">${I.speaker} Hear a sample</button>
@@ -348,7 +348,7 @@ const V = {};
 V.loading = () => `<div style="padding:60px 8px;text-align:center"><div class="w" style="font-size:34px"><b class="t-coral">Couple</b><span class="t-blue">ts</span></div>
   <p class="muted">${esc(ui.msg || 'Unpacking 10,000 words…')}</p></div>`;
 
-V.error = () => `<div style="padding:40px 8px"><h2>Couplets could not load its word list</h2><p class="muted">${esc(ui.msg)}</p>
+V.error = () => `<div style="padding:40px 8px"><h2>The Last Word could not load its word list</h2><p class="muted">${esc(ui.msg)}</p>
   <button class="btn" data-a="reload">Try again</button></div>`;
 
 V.welcome = () => `
@@ -572,7 +572,7 @@ V.secret = () => {
   save();
   if (!m) return topBar('Secret word') + `<p>Your secret word comes from words you've learned. Finish today's cards first and it unlocks.</p><button class="btn coral" data-a="start">Start today's cards</button>`;
   const r = DB[m.id];
-  const reveal = `My secret Couplets word today was "${r[F.word]}" (${r[F.def].replace(/\.$/, '').toLowerCase()}). Did you catch it?`;
+  const reveal = `My secret The Last Word word today was "${r[F.word]}" (${r[F.def].replace(/\.$/, '').toLowerCase()}). Did you catch it?`;
   let status = '';
   if (m.status === 'open') status = `<div class="opts">
       <button class="btn coral" data-a="mission" data-s="sneaked">I slipped it in unnoticed (+2 me)</button>
@@ -589,7 +589,7 @@ V.secret = () => {
     <div class="card flash ruled" style="min-height:200px">${ui.peek ? `<div class="big w">${esc(r[F.word])}</div><div class="pos">${POS[r[F.pos]]}</div><p class="small" style="margin:12px 0 0">${esc(r[F.def])}</p>`
       : `<button class="btn ghost" data-a="peek" style="width:auto">Tap to see your word</button><p class="small muted">Keep the screen to yourself.</p>`}</div>
     ${status}
-    <div class="sec"><h2>Evening reveal</h2><p class="small muted">Send this after 9 p.m. Couplets never sends anything itself.</p><div class="note" style="color:var(--ink)">${esc(reveal)}</div>
+    <div class="sec"><h2>Evening reveal</h2><p class="small muted">Send this after 9 p.m. The Last Word never sends anything itself.</p><div class="note" style="color:var(--ink)">${esc(reveal)}</div>
     <button class="btn ghost" style="margin-top:10px" data-a="copy" data-t="${esc(reveal)}">Copy the reveal message</button></div>${catcher}`;
 };
 
@@ -600,7 +600,7 @@ V.challenge = () => {
   if (!ids.length) return topBar('Challenge') + `<p>Play today's cards first. Your challenge is built from the words you learn.</p><button class="btn coral" data-a="start">Start today's cards</button>`;
   const code = E.encodeChallenge(ids);
   p.lastChallenge = code; save();
-  const msg = `I've been learning new words on Couplets. Think you know them? Open Couplets, tap "Enter a code" and type ${code}`;
+  const msg = `I've been learning new words on The Last Word. Think you know them? Open The Last Word, tap "Enter a code" and type ${code}`;
   return topBar('Challenge ' + partnerName(p)) + `
     <p class="muted">Your ${plural(ids.length, 'newest word')} turned into a code. It holds only word numbers; ${esc(partnerName(p))}'s phone has the same 10,000 words, so it rebuilds the questions offline.</p>
     <div class="code">${esc(code)}</div>
@@ -617,7 +617,7 @@ V.enter = () => {
     ${ui.err ? `<p class="fb bad">${esc(ui.err)}</p>` : ''}`;
   if (g.idx >= g.ids.length) {
     const reply = E.encodeReply(g.code, g.score, g.ids.length);
-    const msg = `I got ${g.score}/${g.ids.length} on your Couplets challenge! Reply code: ${reply}`;
+    const msg = `I got ${g.score}/${g.ids.length} on your The Last Word challenge! Reply code: ${reply}`;
     return topBar('Challenge done') + `<div class="card party"><div class="muted">You scored</div><div class="big w">${g.score} / ${g.ids.length}</div></div>
       <p>Send the reply code back so your partner sees your score.</p><div class="code">${esc(reply)}</div>
       <button class="btn coral" style="margin-top:10px" data-a="copy" data-t="${esc(msg)}">Copy reply message</button>
@@ -731,7 +731,7 @@ function passBox() {
   return `<label for="s-pass">Passphrase (optional)</label>
     <div class="row"><input id="s-pass" type="password" maxlength="200" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="s-pass-help">
       <button type="button" class="btn ghost sm" style="flex:none;width:auto" data-a="showpass" aria-controls="s-pass" aria-pressed="false">Show</button></div>
-    <p class="small muted" id="s-pass-help">${canLock() ? `${MIN_PASS} or more characters. It locks a new code or opens a locked one. Couplets can't recover a forgotten passphrase.` : 'Locked codes need the phone app or a secure (https) page, so only unlocked codes can be made here.'}</p>`;
+    <p class="small muted" id="s-pass-help">${canLock() ? `${MIN_PASS} or more characters. It locks a new code or opens a locked one. The Last Word can't recover a forgotten passphrase.` : 'Locked codes need the phone app or a secure (https) page, so only unlocked codes can be made here.'}</p>`;
 }
 function restoreBox() {
   const pr = ui.pendingRestore;
@@ -764,8 +764,8 @@ function backupMsg(text, ok) {
 // A save that can't be used: nothing is written until the player decides.
 V.rescue = () => {
   const newer = !!storageHold && storageHold.kind === 'newer';
-  return `<div style="padding:32px 8px"><h2>${newer ? 'This progress needs a newer version of Couplets' : "Couplets couldn't read the saved progress"}</h2>
-    <p>${newer ? 'It was saved by a newer version of the app. Update Couplets to keep playing; nothing has been changed.' : 'Nothing has been deleted. Saving is paused, so the saved data stays exactly as it is.'}</p>
+  return `<div style="padding:32px 8px"><h2>${newer ? 'This progress needs a newer version of The Last Word' : "The Last Word couldn't read the saved progress"}</h2>
+    <p>${newer ? 'It was saved by a newer version of the app. Update The Last Word to keep playing; nothing has been changed.' : 'Nothing has been deleted. Saving is paused, so the saved data stays exactly as it is.'}</p>
     <div class="opts" style="margin-top:14px"><button class="btn" data-a="reload">Try again</button>
       <button class="btn ghost" data-a="rescuecopy">Copy the saved data</button>
       ${newer ? '' : '<button class="btn ghost" data-a="rescuefresh">Start fresh and keep a copy</button>'}</div>
@@ -776,7 +776,7 @@ V.restorenew = () => `<div class="top"><button class="iconbtn" data-a="welcomeba
   ${passBox()}${restoreBox()}`;
 
 V.about = () => topBar('About') + `
-  <p>Couplets is an offline vocabulary game for couples. Everything here, including all 10,000 words, runs on the device. It has no accounts, no ads and no tracking, and progress stays on this device.</p>
+  <p>The Last Word is an offline vocabulary game for couples. Everything here, including all 10,000 words, runs on the device. It has no accounts, no ads and no tracking, and progress stays on this device.</p>
   <h2 style="margin-top:20px">Where the words come from</h2>
   <ul class="small">
     <li>Definitions, example sentences, synonyms and word families: Open English WordNet 2024, CC BY 4.0.</li>
@@ -786,10 +786,10 @@ V.about = () => topBar('About') + `
     <li>Say-it respellings: CMU Pronouncing Dictionary.</li>
     <li>Positive and negative word tags: VADER sentiment lexicon.</li>
     <li>Profanity filter: List of Dirty, Naughty, Obscene and Otherwise Bad Words, CC BY 4.0.</li>
-    <li>1,989 example sentences and 1,370 quiz sentences were written fresh for Couplets.</li>
+    <li>1,989 example sentences and 1,370 quiz sentences were written fresh for The Last Word.</li>
   </ul>
   <p class="small muted">Version ${esc(APP_VERSION)}${TEST_TOOLS ? ' (prototype, with test tools)' : ''}.</p>
-  <p class="small muted">Couplets is not affiliated with Merriam-Webster or Cambridge. The word list was chosen so that every word is a standard dictionary entry; their definitions are not copied.</p>`;
+  <p class="small muted">The Last Word is not affiliated with Merriam-Webster or Cambridge. The word list was chosen so that every word is a standard dictionary entry; their definitions are not copied.</p>`;
 
 V.copy = () => '';
 
@@ -1074,7 +1074,7 @@ A.backup = async (d, btn) => {
   backupMsg(pass ? 'Locking the code…' : 'Making the code…', true);
   try {
     const code = await makeBackupCode(app, pass);
-    backupMsg(pass ? "Locked code made. Keep the passphrase somewhere safe: Couplets can't recover it." : 'Code made. Keep it private: anyone with it can see your words and scores.', true);
+    backupMsg(pass ? "Locked code made. Keep the passphrase somewhere safe: The Last Word can't recover it." : 'Code made. Keep it private: anyone with it can see your words and scores.', true);
     copyText(code);
   } catch (e) { backupMsg("Couldn't make a backup code on this device.", false); }
   finally { if (btn) btn.disabled = false; }
@@ -1082,13 +1082,13 @@ A.backup = async (d, btn) => {
 A.restore = async (d, btn) => {
   const text = ((document.getElementById('s-restore') || {}).value || '').trim(), pass = cleanPass((document.getElementById('s-pass') || {}).value);
   if (!text) { backupMsg('Paste a backup code into the box first.', false); return; }
-  if (text.length > MAX_CODE) { backupMsg('That is too long to be a Couplets backup code.', false); return; }
+  if (text.length > MAX_CODE) { backupMsg('That is too long to be a The Last Word backup code.', false); return; }
   if (btn) btn.disabled = true;
   backupMsg('Opening the code…', true);
   let json = null;
   try { json = await readBackupCode(text, pass); } catch (e) { backupMsg(restoreError(e && e.message), false); return; } finally { if (btn) btn.disabled = false; }
   const r = readState(json);
-  if (r.problem === 'newer') { backupMsg('This code was made by a newer version of Couplets. Update the app, then restore it.', false); return; }
+  if (r.problem === 'newer') { backupMsg('This code was made by a newer version of The Last Word. Update the app, then restore it.', false); return; }
   if (!r.state || !r.state.profiles.length) { backupMsg(restoreError(), false); return; }
   ui.pendingRestore = r.state; render();
   const c = document.getElementById('r-confirm'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
