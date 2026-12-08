@@ -1,8 +1,7 @@
 /* The Last Word prototype UI. Everything runs on the device: no accounts, no servers, no tracking. */
 {
 'use strict';
-const E = window.The Last WordEngine, F = E.F;
-const root = document.getElementById('app');
+const E = window.CoupletsEngine, F = E.F;
 const KEY = 'The Last Word-prototype-v1';
 const POS = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
 let DB = [];
