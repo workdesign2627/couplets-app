@@ -1,6 +1,6 @@
 {
-  "appId": "com.example.couplets",
-  "appName": "Couplets",
+  "appId": "com.example.The Last Word",
+  "appName": "The Last Word",
   "webDir": "www",
   "android": {
     "allowMixedContent": false
