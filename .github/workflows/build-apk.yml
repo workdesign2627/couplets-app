@@ -14,8 +14,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install 
-      - run: mkdir -p assets && cp icon.png assets/icon.png && npx -y @capacitor/assets generate --android
+      - run: npm install
+      - run: |
+          mkdir -p assets
+          if [ -f "icon.png" ]; then cp -f icon.png assets/icon.png; fi
+          if [ -f "splash.png" ] && [ ! -f "assets/splash.png" ]; then cp -f splash.png assets/splash.png; fi
+          if [ -f "assets/splash.png" ] && [ ! -f "assets/splash-dark.png" ]; then cp -f assets/splash.png assets/splash-dark.png; fi
+          rm -rf android/app/src/main/res/mipmap-* android/app/src/main/res/drawable-port-* android/app/src/main/res/drawable-land-*
+          npx -y @capacitor/assets generate --android
       - run: npx cap sync android
       - run: |
           cd android
