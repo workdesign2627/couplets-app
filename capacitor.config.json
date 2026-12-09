@@ -2,7 +2,13 @@
   "appId": "com.example.thelastword",
   "appName": "The Last Word",
   "webDir": "www",
-  "android": {
-    "allowMixedContent": false
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#1a1025",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    }
   }
 }
