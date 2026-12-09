@@ -352,7 +352,7 @@ V.error = () => `<div style="padding:40px 8px"><h2>The Last Word could not load 
   <button class="btn" data-a="reload">Try again</button></div>`;
 
 V.welcome = () => `
-  <div class="top"><div class="brand w"><b>Couple</b><i>ts</i></div></div>
+  <div class="top"><div class="brand w"><b>The Last </b><i>Word</i></div></div>
   <div class="deck" aria-hidden="true"><div class="card b1"></div><div class="card b2"></div>
     <div class="card front ruled"><h3>Three new words a day, together</h3>
       <div class="slots"><div class="slot done w">candid</div><div class="slot done w">tenacity</div><div class="slot w">?</div></div>
@@ -392,7 +392,7 @@ V.home = () => {
   const pct = n => (100 * n / DB.length).toFixed(2) + '%';
   const secret = E.secretWord(p, t); save();
   return `
-  <div class="top"><div class="brand w"><b>Couple</b><i>ts</i></div>${whoChips()}
+  <div class="top"><div class="brand w"><b>The Last </b><i>Word</i></div>${whoChips()}
     ${app.profiles.length < 2 ? `<button class="who add" data-a="addpartner" aria-label="Add partner on this phone">+</button>` : ''}
     <button class="iconbtn" data-a="settings" aria-label="Settings">${I.gear}</button></div>
   <p class="small muted" style="margin:0">${esc(p.name)} · Tier ${tier}: ${tierName} · <span class="pill">${I.flame.replace('<svg', '<svg width="15" height="15"')} ${plural(p.streak.count, 'day')}</span></p>
