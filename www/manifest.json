@@ -1,0 +1,15 @@
+{
+    "theme_color":  "#1a1025",
+    "name":  "The Last Word",
+    "display":  "standalone",
+    "short_name":  "The Last Word",
+    "background_color":  "#1a1025",
+    "start_url":  "./",
+    "icons":  [
+                  {
+                      "type":  "image/png",
+                      "sizes":  "512x512",
+                      "src":  "./assets/icon.png"
+                  }
+              ]
+}
