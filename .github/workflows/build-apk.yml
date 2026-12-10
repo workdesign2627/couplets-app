@@ -16,18 +16,34 @@ jobs:
           java-version: 21
       - run: npm install
       - run: |
-          mkdir -p assets
-          if [ -f "icon.png" ]; then cp -f icon.png assets/icon.png; fi
-          if [ -f "splash.png" ] && [ ! -f "assets/splash.png" ]; then cp -f splash.png assets/splash.png; fi
-          if [ -f "assets/splash.png" ] && [ ! -f "assets/splash-dark.png" ]; then cp -f assets/splash.png assets/splash-dark.png; fi
+          mkdir -p assets www/assets
+          if [ -f icon.png ]; then cp -f icon.png assets/icon.png; fi
+          if [ -f splash.png ] && [ ! -f assets/splash.png ]; then cp -f splash.png assets/splash.png; fi
+          if [ -f assets/splash.png ] && [ ! -f assets/splash-dark.png ]; then cp -f assets/splash.png assets/splash-dark.png; fi
+          if [ -f assets/splash.png ]; then cp -f assets/splash.png www/assets/splash.png; fi
           rm -rf android/app/src/main/res/mipmap-* android/app/src/main/res/drawable-port-* android/app/src/main/res/drawable-land-*
           npx -y @capacitor/assets generate --android
       - run: npx cap sync android
       - run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+      - name: Sign and verify release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          echo $KEYSTORE_BASE64 | base64 -di > release.p12
+          BUILD_TOOLS=$(ls -d ${ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
+          RAW_APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if [ ! -f $RAW_APK ]; then RAW_APK=android/app/build/outputs/apk/release/app-release.apk; fi
+          $BUILD_TOOLS/zipalign -p -f 4 $RAW_APK aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.p12 --ks-type PKCS12 --ks-key-alias $KEY_ALIAS --ks-pass env:KEYSTORE_PASS --key-pass env:KEY_PASS --out android/app/build/outputs/apk/release/TheLastWord-release.apk aligned.apk
+          $BUILD_TOOLS/apksigner verify --print-certs android/app/build/outputs/apk/release/TheLastWord-release.apk
+          rm -f release.p12 aligned.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: couplets-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: TheLastWord-release-apk
+          path: android/app/build/outputs/apk/release/TheLastWord-release.apk
