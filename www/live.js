@@ -5,12 +5,14 @@
   const SUPABASE_KEY = 'sb_publishable_3EimreL7piGk7Z1gG65MAw_9mFJve24';
   const CFG_KEY = 'tlw_live_cfg_v1';
   const APP_KEY = 'The Last Word-prototype-v1';
+  const SPRINT_MS = 60000;
 
   let cfg = loadCfg();
   let wordsCache = null;
-  let activeAlertId = null;
+  let activeAlertKey = null;
   let activeMatch = null;
-  let seenIds = new Set();
+  let sprintTimer = null;
+  let seenKeys = new Set();
 
   function loadCfg() {
     try {
@@ -46,7 +48,10 @@
     });
   }
 
-  // Gentle 2-note chime via Web Audio API (100% offline, no external audio files)
+  function stopSprintTimer() {
+    if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; }
+  }
+
   function playChime() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -68,7 +73,6 @@
     } catch (e) {}
   }
 
-  // Derive 64-char room_hash (for Supabase RLS) and AES-GCM key (for on-device encryption)
   async function getRoomCrypto(code) {
     const clean = String(code || '').trim().toUpperCase();
     const enc = new TextEncoder();
@@ -127,16 +131,13 @@
     return wordsCache;
   }
 
-  function buildChallengeQuestions(DB, count) {
-    const E = window.CoupletsEngine;
-    const F = E.F;
-    const pickedIds = [];
-    const used = new Set();
+  function buildDefQuestions(DB, count) {
+    const E = window.CoupletsEngine, F = E.F;
+    const pickedIds = [], used = new Set();
     while (pickedIds.length < count && used.size < DB.length) {
       const id = Math.floor(Math.random() * DB.length);
       if (!used.has(id) && DB[id] && DB[id][F.word] && DB[id][F.def]) {
-        used.add(id);
-        pickedIds.push(id);
+        used.add(id); pickedIds.push(id);
       }
     }
     return pickedIds.map(function (id) {
@@ -150,6 +151,41 @@
     });
   }
 
+  function buildSprintQuestions(DB, count) {
+    const E = window.CoupletsEngine, F = E.F;
+    const pool = [];
+    for (let i = 0; i < DB.length; i++) {
+      if (DB[i] && DB[i][F.word] && DB[i][F.syn] && DB[i][F.synx]) pool.push(i);
+    }
+    const picked = [], used = new Set();
+    while (picked.length < count && used.size < pool.length) {
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      if (!used.has(id)) { used.add(id); picked.push(id); }
+    }
+    return picked.map(function (id) {
+      const choices = E.synonymChoices(DB, id, Math.random) || [];
+      return {
+        word: DB[id][F.word],
+        pos: DB[id][F.pos] || '',
+        correctIdx: choices.indexOf(DB[id][F.syn]),
+        choices: choices
+      };
+    });
+  }
+
+  function buildStoryWords(DB) {
+    const F = window.CoupletsEngine.F;
+    const out = [], used = new Set();
+    while (out.length < 4 && used.size < DB.length) {
+      const id = Math.floor(Math.random() * DB.length);
+      if (!used.has(id) && DB[id] && DB[id][F.word] && DB[id][F.def]) {
+        used.add(id);
+        out.push({ word: DB[id][F.word], def: DB[id][F.def] });
+      }
+    }
+    return out;
+  }
+
   function randomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = '';
@@ -160,9 +196,15 @@
     return out;
   }
 
+  function modeTitle(mode, count) {
+    if (mode === 'sprint') return 'Synonym Sprint (60s)';
+    if (mode === 'duel') return 'Couch Duel (10 Rounds)';
+    if (mode === 'story') return 'Micro-Story Swap';
+    return (count || 5) + '-Word Quiz Duel';
+  }
+
   function ensureUI() {
     if (document.getElementById('tlw-live-fab')) return;
-
     const style = document.createElement('style');
     style.textContent =
       '#tlw-live-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:2px solid var(--ink,#1d1630);background:var(--blue,#3346ff);color:#fff;font:700 15px/1 inherit;box-shadow:0 10px 24px -8px rgba(0,0,0,.45);cursor:pointer}' +
@@ -173,7 +215,8 @@
       '.tlw-live-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}' +
       '.tlw-live-opt{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border-radius:12px;border:2px solid var(--line,#e9e4f0);background:var(--paper2,#fbf9ff);color:var(--ink,#1d1630);font:inherit;font-size:15px;cursor:pointer}' +
       '.tlw-live-opt.right{border-color:#0f9d58;background:rgba(15,157,88,.12)}' +
-      '.tlw-live-opt.wrong{border-color:#e5484d;background:rgba(229,72,77,.12)}';
+      '.tlw-live-opt.wrong{border-color:#e5484d;background:rgba(229,72,77,.12)}' +
+      '.tlw-live-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}';
     document.head.appendChild(style);
 
     const fab = document.createElement('button');
@@ -191,13 +234,12 @@
 
   function showModal(html) {
     ensureUI();
-    const modal = document.getElementById('tlw-live-modal');
-    const box = document.getElementById('tlw-live-box');
-    box.innerHTML = html;
-    modal.classList.add('open');
+    document.getElementById('tlw-live-box').innerHTML = html;
+    document.getElementById('tlw-live-modal').classList.add('open');
   }
 
   function closeModal() {
+    stopSprintTimer();
     const modal = document.getElementById('tlw-live-modal');
     if (modal) modal.classList.remove('open');
   }
@@ -211,7 +253,7 @@
   function renderPairScreen() {
     showModal(
       '<div class="tlw-live-head"><h2>Link Two Phones</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
-      '<p class="small muted">Enter the same Couple Room Code on both your Android phone and iPhone. Challenges are encrypted on your phones using this code.</p>' +
+      '<p class="small muted">Enter the same Couple Room Code on both phones once. Everything is encrypted on your devices using this code.</p>' +
       '<label for="tlw-code-in">Couple Room Code</label>' +
       '<input type="text" id="tlw-code-in" placeholder="e.g. 7K9M-4P2X" value="' + esc(cfg.roomCode) + '">' +
       '<div class="row" style="margin-top:12px">' +
@@ -228,7 +270,7 @@
       if (val.length < 4) return;
       cfg.roomCode = val;
       saveCfg();
-      seenIds.clear();
+      seenKeys.clear();
       pollNow(false);
       renderSendScreen();
     };
@@ -236,56 +278,85 @@
 
   function renderSendScreen(statusMsg) {
     showModal(
-      '<div class="tlw-live-head"><h2>Live 2-Player Challenge</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
+      '<div class="tlw-live-head"><h2>Live 2-Player Games</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
       '<p class="small muted">Linked room: <b>' + esc(cfg.roomCode) + '</b> (<button class="link" id="tlw-change-code">change</button>)</p>' +
-      '<p class="small">Send a live vocabulary round to your partner. Their app will alert them with <b>Accept / Decline</b>, and both phones compare scores when finished.</p>' +
       (statusMsg ? '<p class="note">' + esc(statusMsg) + '</p>' : '') +
-      '<div class="row" style="margin-top:14px">' +
-      '<button class="btn coral sm" id="tlw-send-5">Send 5-Word Challenge</button>' +
-      '<button class="btn blue sm" id="tlw-send-10">Send 10-Word Challenge</button>' +
+      '<div class="tlw-live-grid">' +
+      '<button class="btn coral sm" id="tlw-m-quiz">5-Word Quiz</button>' +
+      '<button class="btn blue sm" id="tlw-m-duel">Couch Duel (10)</button>' +
+      '<button class="btn coral sm" id="tlw-m-sprint">Synonym Sprint</button>' +
+      '<button class="btn blue sm" id="tlw-m-story">Micro-Story</button>' +
       '</div>' +
-      '<button class="btn ghost sm" style="margin-top:10px;width:100%" id="tlw-check-now">Check for Incoming Challenge</button>'
+      '<button class="btn ghost sm" style="margin-top:12px;width:100%" id="tlw-check-now">Check for Incoming Invite</button>'
     );
     document.getElementById('tlw-x').onclick = closeModal;
     document.getElementById('tlw-change-code').onclick = renderPairScreen;
-    document.getElementById('tlw-send-5').onclick = function () { sendChallenge(5); };
-    document.getElementById('tlw-send-10').onclick = function () { sendChallenge(10); };
+    document.getElementById('tlw-m-quiz').onclick = function () { sendChallenge('quiz', 5); };
+    document.getElementById('tlw-m-duel').onclick = function () { sendChallenge('duel', 10); };
+    document.getElementById('tlw-m-sprint').onclick = function () { sendChallenge('sprint', 40); };
+    document.getElementById('tlw-m-story').onclick = startStoryCompose;
     document.getElementById('tlw-check-now').onclick = function () { pollNow(true); };
   }
 
-  async function sendChallenge(count) {
+  async function startStoryCompose() {
     try {
-      renderSendScreen('Preparing ' + count + ' words...');
+      renderSendScreen('Picking 4 story words...');
       const DB = await getWords();
-      const questions = buildChallengeQuestions(DB, count);
-      const challenge = {
-        senderName: getPlayerName(),
-        count: count,
-        questions: questions
+      const words = buildStoryWords(DB);
+      showModal(
+        '<div class="tlw-live-head"><h2>Micro-Story Swap</h2><button class="btn ghost sm" id="tlw-x">Cancel</button></div>' +
+        '<p class="small muted">Write Sentence 1 using one of these words, then send it to your partner to write Sentence 2:</p>' +
+        '<div class="note" style="margin:10px 0">' +
+        words.map(function (w) { return '<b>' + esc(w.word) + '</b> — ' + esc(w.def); }).join('<br>') +
+        '</div>' +
+        '<textarea id="tlw-story-in" rows="3" maxlength="240" placeholder="Write the opening sentence..."></textarea>' +
+        '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-story-go">Send Sentence 1</button>'
+      );
+      document.getElementById('tlw-x').onclick = closeModal;
+      document.getElementById('tlw-story-go').onclick = async function () {
+        const text = (document.getElementById('tlw-story-in').value || '').trim();
+        if (!text) return;
+        const challenge = {
+          mode: 'story',
+          senderName: getPlayerName(),
+          words: words,
+          turns: [{ by: cfg.deviceId, name: getPlayerName(), text: text }]
+        };
+        const rc = await getRoomCrypto(cfg.roomCode);
+        const payload = await encryptObj(rc.aesKey, challenge);
+        const rows = await sbFetch('live_challenges', rc.roomHash, {
+          method: 'POST',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify({ room_hash: rc.roomHash, sender_id: cfg.deviceId, status: 'pending', payload: payload })
+        });
+        const row = rows[0];
+        seenKeys.add(row.id + ':1');
+        activeMatch = { row: row, challenge: challenge, isSender: true };
+        renderMatch();
       };
+    } catch (e) {
+      renderSendScreen('Could not start story: ' + e.message);
+    }
+  }
+
+  async function sendChallenge(mode, count) {
+    try {
+      renderSendScreen('Preparing ' + modeTitle(mode, count) + '...');
+      const DB = await getWords();
+      const questions = mode === 'sprint' ? buildSprintQuestions(DB, count) : buildDefQuestions(DB, count);
+      const challenge = { mode: mode, senderName: getPlayerName(), count: questions.length, questions: questions };
       const rc = await getRoomCrypto(cfg.roomCode);
       const payload = await encryptObj(rc.aesKey, challenge);
       const rows = await sbFetch('live_challenges', rc.roomHash, {
         method: 'POST',
         headers: { 'Prefer': 'return=representation' },
-        body: JSON.stringify({
-          room_hash: rc.roomHash,
-          sender_id: cfg.deviceId,
-          status: 'pending',
-          payload: payload
-        })
+        body: JSON.stringify({ room_hash: rc.roomHash, sender_id: cfg.deviceId, status: 'pending', payload: payload })
       });
       const row = rows[0];
-      seenIds.add(row.id);
+      seenKeys.add(row.id + ':pending');
       activeMatch = {
-        row: row,
-        challenge: challenge,
-        isSender: true,
-        idx: 0,
-        score: 0,
-        startMs: 0,
-        answered: false,
-        myDone: false
+        row: row, challenge: challenge, isSender: true,
+        idx: 0, score: 0, streak: 0, best: 0, right: 0, startMs: 0, endMs: 0, answered: false, myDone: false
       };
       renderMatch();
     } catch (e) {
@@ -293,12 +364,16 @@
     }
   }
 
-  function showIncomingAlert(row, challenge) {
-    activeAlertId = row.id;
+  function showIncomingAlert(row, challenge, alertKey) {
+    activeAlertKey = alertKey;
     playChime();
+    const isStory = challenge.mode === 'story';
+    const sub = isStory
+      ? '<b>' + esc(challenge.senderName) + '</b> sent a <b>Micro-Story Swap</b> turn (' + challenge.turns.length + '/4).'
+      : '<b>' + esc(challenge.senderName) + '</b> challenged you to <b>' + esc(modeTitle(challenge.mode, challenge.count)) + '</b>.';
     showModal(
-      '<div class="tlw-live-head"><h2>Incoming Challenge!</h2></div>' +
-      '<p><b>' + esc(challenge.senderName) + '</b> challenged you to a <b>' + esc(challenge.count) + '-word</b> live round.</p>' +
+      '<div class="tlw-live-head"><h2>' + (isStory ? 'Your Story Turn!' : 'Incoming Challenge!') + '</h2></div>' +
+      '<p>' + sub + '</p>' +
       '<div class="row" style="margin-top:16px">' +
       '<button class="btn ghost sm" id="tlw-dec">Decline</button>' +
       '<button class="btn coral sm" id="tlw-acc">Accept &amp; Play</button>' +
@@ -312,27 +387,26 @@
           body: JSON.stringify({ status: 'declined', updated_at: new Date().toISOString() })
         });
       } catch (e) {}
-      activeAlertId = null;
+      activeAlertKey = null;
       closeModal();
     };
     document.getElementById('tlw-acc').onclick = async function () {
       try {
         const rc = await getRoomCrypto(cfg.roomCode);
-        const rows = await sbFetch('live_challenges?id=eq.' + row.id, rc.roomHash, {
-          method: 'PATCH',
-          headers: { 'Prefer': 'return=representation' },
-          body: JSON.stringify({ status: 'accepted', updated_at: new Date().toISOString() })
-        });
-        activeAlertId = null;
+        let updated = row;
+        if (row.status === 'pending') {
+          const rows = await sbFetch('live_challenges?id=eq.' + row.id, rc.roomHash, {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=representation' },
+            body: JSON.stringify({ status: 'accepted', updated_at: new Date().toISOString() })
+          });
+          if (rows && rows[0]) updated = rows[0];
+        }
+        activeAlertKey = null;
         activeMatch = {
-          row: rows[0] || row,
-          challenge: challenge,
-          isSender: false,
-          idx: 0,
-          score: 0,
-          startMs: Date.now(),
-          answered: false,
-          myDone: false
+          row: updated, challenge: challenge, isSender: row.sender_id === cfg.deviceId,
+          idx: 0, score: 0, streak: 0, best: 0, right: 0,
+          startMs: Date.now(), endMs: Date.now() + SPRINT_MS, answered: false, myDone: false
         };
         renderMatch();
       } catch (e) {
@@ -342,10 +416,19 @@
   }
 
   async function finishMyTurn() {
+    stopSprintTimer();
     const m = activeMatch;
+    if (!m || m.myDone) return;
     m.myDone = true;
     const elapsedSec = Math.max(1, Math.round((Date.now() - m.startMs) / 1000));
-    const myRes = { name: getPlayerName(), score: m.score, total: m.challenge.questions.length, sec: elapsedSec };
+    const myRes = {
+      name: getPlayerName(),
+      score: m.score,
+      right: m.right,
+      best: m.best,
+      total: m.challenge.questions.length,
+      sec: m.challenge.mode === 'sprint' ? 60 : elapsedSec
+    };
     try {
       const rc = await getRoomCrypto(cfg.roomCode);
       const encRes = await encryptObj(rc.aesKey, myRes);
@@ -362,14 +445,84 @@
     renderMatch();
   }
 
+  function renderStoryMatch(m) {
+    const c = m.challenge;
+    const turns = c.turns || [];
+    const lastTurn = turns[turns.length - 1];
+    const myTurn = turns.length < 4 && (!lastTurn || lastTurn.by !== cfg.deviceId);
+    const wordsHtml = '<div class="note" style="margin:8px 0">' +
+      c.words.map(function (w) { return '<b>' + esc(w.word) + '</b> — ' + esc(w.def); }).join('<br>') +
+      '</div>';
+    const storyHtml = turns.map(function (t, i) {
+      return '<p style="margin:8px 0"><b>' + (i + 1) + '. ' + esc(t.name) + ':</b> ' + esc(t.text) + '</p>';
+    }).join('');
+
+    if (turns.length >= 4) {
+      showModal(
+        '<div class="tlw-live-head"><h2>Story Complete!</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>' +
+        wordsHtml + storyHtml +
+        '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-again">Play Another Game</button>'
+      );
+      document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
+      document.getElementById('tlw-again').onclick = function () { activeMatch = null; renderSendScreen(); };
+      return;
+    }
+
+    if (!myTurn) {
+      showModal(
+        '<div class="tlw-live-head"><h2>Micro-Story Swap (' + turns.length + '/4)</h2><button class="btn ghost sm" id="tlw-leave">Close</button></div>' +
+        wordsHtml + storyHtml +
+        '<p class="note">Waiting for your partner to add Sentence ' + (turns.length + 1) + '...</p>'
+      );
+      document.getElementById('tlw-leave').onclick = closeModal;
+      return;
+    }
+
+    showModal(
+      '<div class="tlw-live-head"><h2>Your Turn (Sentence ' + (turns.length + 1) + ' of 4)</h2><button class="btn ghost sm" id="tlw-leave">Close</button></div>' +
+      wordsHtml + storyHtml +
+      '<textarea id="tlw-story-next" rows="3" maxlength="240" placeholder="Add Sentence ' + (turns.length + 1) + '..."></textarea>' +
+      '<button class="btn coral sm" style="margin-top:10px;width:100%" id="tlw-story-send">Send Sentence ' + (turns.length + 1) + '</button>'
+    );
+    document.getElementById('tlw-leave').onclick = closeModal;
+    document.getElementById('tlw-story-send').onclick = async function () {
+      const text = (document.getElementById('tlw-story-next').value || '').trim();
+      if (!text) return;
+      c.turns.push({ by: cfg.deviceId, name: getPlayerName(), text: text });
+      const rc = await getRoomCrypto(cfg.roomCode);
+      const payload = await encryptObj(rc.aesKey, c);
+      const status = c.turns.length >= 4 ? 'finished' : 'accepted';
+      const rows = await sbFetch('live_challenges?id=eq.' + m.row.id, rc.roomHash, {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({ status: status, payload: payload, updated_at: new Date().toISOString() })
+      });
+      if (rows && rows[0]) m.row = rows[0];
+      seenKeys.add(m.row.id + ':' + c.turns.length);
+      renderMatch();
+    };
+  }
+
   async function renderMatch() {
     const m = activeMatch;
     if (!m) return;
 
+    if (m.row.status === 'declined') {
+      stopSprintTimer();
+      showModal(
+        '<div class="tlw-live-head"><h2>Challenge Declined</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>' +
+        '<p>Maybe next time! You can send another invite whenever you are both ready.</p>'
+      );
+      document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
+      return;
+    }
+
+    if (m.challenge.mode === 'story') { renderStoryMatch(m); return; }
+
     if (m.isSender && m.row.status === 'pending') {
       showModal(
         '<div class="tlw-live-head"><h2>Waiting for Partner...</h2><button class="btn ghost sm" id="tlw-leave">Close</button></div>' +
-        '<p class="small">Challenge sent! As soon as your partner taps <b>Accept</b>, you can both play the exact same ' + esc(m.challenge.count) + ' words.</p>' +
+        '<p class="small">Sent <b>' + esc(modeTitle(m.challenge.mode, m.challenge.count)) + '</b>! As soon as your partner taps <b>Accept</b>, you both play the exact same round.</p>' +
         '<button class="btn ghost sm" style="margin-top:10px;width:100%" id="tlw-cancel-ch">Cancel Challenge</button>'
       );
       document.getElementById('tlw-leave').onclick = closeModal;
@@ -377,8 +530,7 @@
         try {
           const rc = await getRoomCrypto(cfg.roomCode);
           await sbFetch('live_challenges?id=eq.' + m.row.id, rc.roomHash, {
-            method: 'PATCH',
-            body: JSON.stringify({ status: 'declined' })
+            method: 'PATCH', body: JSON.stringify({ status: 'declined' })
           });
         } catch (e) {}
         activeMatch = null;
@@ -387,52 +539,61 @@
       return;
     }
 
-    if (m.row.status === 'declined') {
-      showModal(
-        '<div class="tlw-live-head"><h2>Challenge Declined</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>' +
-        '<p>Maybe next time! You can send another challenge whenever you are both ready.</p>'
-      );
-      document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
-      return;
-    }
-
-    if (m.startMs === 0) m.startMs = Date.now();
+    if (m.startMs === 0) { m.startMs = Date.now(); m.endMs = Date.now() + SPRINT_MS; }
 
     if (m.myDone) {
       const rc = await getRoomCrypto(cfg.roomCode);
       const sRes = m.row.sender_result ? await decryptObj(rc.aesKey, m.row.sender_result) : null;
       const rRes = m.row.receiver_result ? await decryptObj(rc.aesKey, m.row.receiver_result) : null;
-      let html = '<div class="tlw-live-head"><h2>Live Match Results</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>';
+      const isSprint = m.challenge.mode === 'sprint';
+      let html = '<div class="tlw-live-head"><h2>' + esc(modeTitle(m.challenge.mode, m.challenge.count)) + '</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>';
       if (sRes && rRes) {
         let winner = 'It is a tie!';
         if (sRes.score > rRes.score || (sRes.score === rRes.score && sRes.sec < rRes.sec)) winner = sRes.name + ' wins!';
-        else if (rRes.score > sRes.score || (rRes.score === rRes.score && rRes.sec < sRes.sec)) winner = rRes.name + ' wins!';
-        html += '<p style="font-size:20px;font-weight:700">' + esc(winner) + '</p>' +
-          '<p class="note"><b>' + esc(sRes.name) + ':</b> ' + sRes.score + '/' + sRes.total + ' in ' + sRes.sec + 's<br>' +
-          '<b>' + esc(rRes.name) + ':</b> ' + rRes.score + '/' + rRes.total + ' in ' + rRes.sec + 's</p>';
+        else if (rRes.score > sRes.score || (rRes.score === sRes.score && rRes.sec < sRes.sec)) winner = rRes.name + ' wins!';
+        html += '<p style="font-size:20px;font-weight:700">' + esc(winner) + '</p><p class="note">' +
+          '<b>' + esc(sRes.name) + ':</b> ' + (isSprint ? sRes.score + ' pts (' + sRes.right + ' right)' : sRes.score + '/' + sRes.total + ' in ' + sRes.sec + 's') + '<br>' +
+          '<b>' + esc(rRes.name) + ':</b> ' + (isSprint ? rRes.score + ' pts (' + rRes.right + ' right)' : rRes.score + '/' + rRes.total + ' in ' + rRes.sec + 's') + '</p>';
       } else {
         const mine = sRes || rRes;
-        html += '<p>You scored <b>' + mine.score + '/' + mine.total + '</b> in ' + mine.sec + 's.</p>' +
-          '<p class="small muted">Waiting for your partner to finish their round...</p>';
+        html += '<p>You scored <b>' + (isSprint ? mine.score + ' pts (' + mine.right + ' right)' : mine.score + '/' + mine.total + ' in ' + mine.sec + 's') + '</b>.</p>' +
+          '<p class="small muted">Waiting for your partner to finish...</p>';
       }
-      html += '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-again">New Challenge</button>';
+      html += '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-again">New Live Game</button>';
       showModal(html);
       document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
       document.getElementById('tlw-again').onclick = function () { activeMatch = null; renderSendScreen(); };
       return;
     }
 
+    const isSprint = m.challenge.mode === 'sprint';
     const q = m.challenge.questions[m.idx];
+    const leftSec = Math.max(0, Math.ceil((m.endMs - Date.now()) / 1000));
     let optsHtml = '';
     q.choices.forEach(function (ch, i) {
       optsHtml += '<button class="tlw-live-opt" data-idx="' + i + '">' + esc(ch) + '</button>';
     });
     showModal(
-      '<div class="tlw-live-head"><span class="small muted">Word ' + (m.idx + 1) + ' of ' + m.challenge.questions.length + ' · Score ' + m.score + '</span><button class="btn ghost sm" id="tlw-hide">Minimize</button></div>' +
+      '<div class="tlw-live-head"><span class="small muted">' +
+      (isSprint ? '<b id="tlw-sleft">' + leftSec + 's</b> · ' + m.score + ' pts · streak ' + m.streak : 'Round ' + (m.idx + 1) + '/' + m.challenge.questions.length + ' · Score ' + m.score) +
+      '</span><button class="btn ghost sm" id="tlw-hide">Minimize</button></div>' +
+      (isSprint ? '<div class="timer"><i id="tlw-sbar" style="width:' + Math.max(0, 100 * (m.endMs - Date.now()) / SPRINT_MS) + '%"></i></div>' : '') +
       '<h2 class="w" style="font-size:30px;margin:6px 0">' + esc(q.word) + '</h2>' +
       (q.pos ? '<div class="pos" style="margin-bottom:10px">' + esc(q.pos) + '</div>' : '') +
       optsHtml
     );
+
+    if (isSprint && !sprintTimer) {
+      sprintTimer = setInterval(function () {
+        if (!activeMatch || activeMatch.myDone) { stopSprintTimer(); return; }
+        const ms = activeMatch.endMs - Date.now();
+        const sl = document.getElementById('tlw-sleft'), sb = document.getElementById('tlw-sbar');
+        if (sl) sl.textContent = Math.max(0, Math.ceil(ms / 1000)) + 's';
+        if (sb) sb.style.width = Math.max(0, 100 * ms / SPRINT_MS) + '%';
+        if (ms <= 0) finishMyTurn();
+      }, 250);
+    }
+
     document.getElementById('tlw-hide').onclick = closeModal;
     document.querySelectorAll('.tlw-live-opt').forEach(function (btn) {
       btn.onclick = function () {
@@ -440,9 +601,17 @@
         m.answered = true;
         const pick = Number(btn.getAttribute('data-idx'));
         if (pick === q.correctIdx) {
-          m.score++;
+          m.right++;
+          if (isSprint) {
+            m.score += window.CoupletsEngine.sprintPoints(m.streak);
+            m.streak++;
+            if (m.streak > m.best) m.best = m.streak;
+          } else {
+            m.score++;
+          }
           btn.classList.add('right');
         } else {
+          m.streak = 0;
           btn.classList.add('wrong');
           const rightBtn = document.querySelector('.tlw-live-opt[data-idx="' + q.correctIdx + '"]');
           if (rightBtn) rightBtn.classList.add('right');
@@ -452,7 +621,7 @@
           m.answered = false;
           if (m.idx >= m.challenge.questions.length) finishMyTurn();
           else renderMatch();
-        }, 700);
+        }, isSprint ? 350 : 650);
       };
     });
   }
@@ -463,28 +632,42 @@
       const rc = await getRoomCrypto(cfg.roomCode);
       const rows = await sbFetch('live_challenges?room_hash=eq.' + rc.roomHash + '&order=created_at.desc&limit=5', rc.roomHash);
       if (!rows || !rows.length) {
-        if (manual) renderSendScreen('No incoming challenges yet.');
+        if (manual) renderSendScreen('No incoming invites yet.');
         return;
       }
       const latest = rows[0];
+      const challenge = await decryptObj(rc.aesKey, latest.payload);
 
       if (activeMatch && activeMatch.row.id === latest.id) {
         const changed = latest.status !== activeMatch.row.status ||
           latest.sender_result !== activeMatch.row.sender_result ||
-          latest.receiver_result !== activeMatch.row.receiver_result;
+          latest.receiver_result !== activeMatch.row.receiver_result ||
+          latest.payload !== activeMatch.row.payload;
         activeMatch.row = latest;
+        activeMatch.challenge = challenge;
         if (changed) renderMatch();
         return;
       }
 
       const ageMs = Date.now() - new Date(latest.created_at).getTime();
-      if (latest.status === 'pending' && latest.sender_id !== cfg.deviceId && ageMs < 30 * 60 * 1000 && activeAlertId !== latest.id && !seenIds.has(latest.id)) {
-        seenIds.add(latest.id);
-        const challenge = await decryptObj(rc.aesKey, latest.payload);
-        showIncomingAlert(latest, challenge);
-        return;
+      if (challenge.mode === 'story' && latest.status !== 'declined' && latest.status !== 'finished') {
+        const turns = challenge.turns || [];
+        const lastTurn = turns[turns.length - 1];
+        const key = latest.id + ':' + turns.length;
+        if (turns.length < 4 && lastTurn && lastTurn.by !== cfg.deviceId && ageMs < 60 * 60 * 1000 && activeAlertKey !== key && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          showIncomingAlert(latest, challenge, key);
+          return;
+        }
+      } else if (latest.status === 'pending' && latest.sender_id !== cfg.deviceId && ageMs < 30 * 60 * 1000) {
+        const key = latest.id + ':pending';
+        if (activeAlertKey !== key && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          showIncomingAlert(latest, challenge, key);
+          return;
+        }
       }
-      if (manual) renderSendScreen('No new incoming challenges.');
+      if (manual) renderSendScreen('No new incoming invites.');
     } catch (e) {
       if (manual) renderSendScreen('Check failed: ' + e.message);
     }
