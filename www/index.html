@@ -10,15 +10,7 @@
 <link rel="icon" href="data:,">
 <!-- Offline build: no web fonts are fetched. Bundle Fraunces and Figtree as local files to restore the display type. -->
 <style>
-/* VOICE   everyday and warm: a word game two people play together
-   IDEA    a pair of library index cards, one coral and one blue, ruled like the real thing
-   PICTURE today's deck of index cards, drawn large; tapping Start turns it into the flash card itself
-   COLOUR  white ground, coral #ff5a4f (partner one), ultramarine #3346ff (partner two), sunflower #ffbe1a accent
-   TYPE    Fraunces for words, Figtree for everything else
-   LAYOUT  one phone-width column (max 480px) centred on a coral field; on a phone it fills the screen */
-:root{--bg:#ffffff;--ink:#1d1630;--mute:#6b6480;--line:#e9e4f0;--paper:#ffffff;--paper2:#fbf9ff;--field:#ff5a4f;--coral:#ff5a4f;--blue:#3346ff;--sun:#ffbe1a;--good:#0f9d58;--bad:#e5484d;--rule-red:#ff8a80;--rule-blue:#dfe6ff;--chip:#f3f0f8;--shadow:0 14px 34px -16px rgba(44,22,70,.45)}
-:root[data-theme=dark]{--bg:#15121d;--ink:#f3eefc;--mute:#a79fbd;--line:#2c2639;--paper:#211b2e;--paper2:#1b1626;--field:#6b2330;--rule-red:#a8464a;--rule-blue:#2b3150;--chip:#2a2338;--shadow:0 14px 34px -16px rgba(0,0,0,.7)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15121d;--ink:#f3eefc;--mute:#a79fbd;--line:#2c2639;--paper:#211b2e;--paper2:#1b1626;--field:#6b2330;--rule-red:#a8464a;--rule-blue:#2b3150;--chip:#2a2338;--shadow:0 14px 34px -16px rgba(0,0,0,.7)}}
+/* Layout and shared controls */
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--field);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -28,8 +20,6 @@ body{background:var(--field);color:var(--ink);font:16px/1.5 Figtree,system-ui,-a
 h1,h2,h3{margin:0;line-height:1.1}
 h2{font-size:21px;font-weight:700}
 .top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top,0px)) 0 10px;position:sticky;top:0;background:var(--bg);z-index:5}
-.brand{font-size:26px;margin-right:auto}
-.brand b{color:var(--coral)}.brand i{font-style:normal;color:var(--blue)}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:var(--chip);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .iconbtn svg{width:22px;height:22px}
 .who{height:36px;min-width:36px;padding:0 12px;border-radius:18px;border:2px solid transparent;color:#fff;font-weight:700;cursor:pointer;font-size:14px}
@@ -46,7 +36,7 @@ h2{font-size:21px;font-weight:700}
 .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.sm{min-height:44px;font-size:15px;border-radius:12px;width:auto}
 .btn svg{width:20px;height:20px;flex:none}
-.btn:focus-visible,.opt:focus-visible,.chip:focus-visible,.tile:focus-visible,.iconbtn:focus-visible,.who:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn:focus-visible,.opt:focus-visible,.chip:focus-visible,.iconbtn:focus-visible,.who:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}
 input[type=text],input[type=search],input[type=password],textarea,select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--paper);color:var(--ink)}
@@ -85,12 +75,6 @@ label{font-weight:600;display:block;margin:14px 0 6px}
 .bar i{display:block;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);font:inherit;cursor:pointer;min-height:104px}
-.tile svg{width:28px;height:28px}
-.tile b{font-size:16px}.tile span{font-size:13px;color:var(--mute);line-height:1.35}
-.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
-.tile.wide>div{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--chip);color:var(--ink);white-space:nowrap}
 .foot{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:30px;font-size:14px}
 .link{background:none;border:0;color:var(--mute);font:inherit;text-decoration:underline;cursor:pointer;padding:8px 2px}
@@ -178,6 +162,7 @@ mark{background:color-mix(in srgb,var(--sun) 55%,transparent);color:inherit;bord
 @media (max-width:339px){.stories{grid-template-columns:1fr}}
 .syn:focus-visible,.story:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
+<link rel="stylesheet" href="coastal.css">
 <link rel='manifest' href='./manifest.json'>
 <link rel='apple-touch-icon' href='./assets/icon.png'>
 <meta name='apple-mobile-web-app-capable' content='yes'>

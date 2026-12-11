@@ -297,6 +297,7 @@ function go(view, extra) { if (ui.view === 'sprint' && ui.g && ui.g.running) fin
 
 const svg = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra || ''}>${d}</svg>`;
 const I = {
+  book: svg('<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
@@ -333,14 +334,18 @@ function myPool(p, min) {
 // ---------------------------------------------------------------- views
 const V = {};
 
-V.loading = () => `<div style="padding:60px 8px;text-align:center"><div class="w" style="font-size:34px"><b class="t-coral">Couple</b><span class="t-blue">ts</span></div>
+function wordmark() {
+  return '<div class="brand" role="img" aria-label="The Last Word"><span aria-hidden="true">The Last</span><b aria-hidden="true">Word</b></div>';
+}
+
+V.loading = () => `<div class="loading-screen">${wordmark()}
   <p class="muted">${esc(ui.msg || 'Unpacking 10,000 words…')}</p></div>`;
 
 V.error = () => `<div style="padding:40px 8px"><h2>The Last Word could not load its word list</h2><p class="muted">${esc(ui.msg)}</p>
   <button class="btn" data-a="reload">Try again</button></div>`;
 
 V.welcome = () => `
-  <div class="top"><div class="brand w"><b>The Last </b><i>Word</i></div></div>
+  <div class="top brand-top">${wordmark()}</div>
   <div class="deck" aria-hidden="true"><div class="card b1"></div><div class="card b2"></div>
     <div class="card front ruled"><h3>Three new words a day, together</h3>
       <div class="slots"><div class="slot done w">candid</div><div class="slot done w">tenacity</div><div class="slot w">?</div></div>
@@ -367,6 +372,13 @@ function whoChips() {
   return app.profiles.map((p, i) => `<button class="who c-${esc(p.color)} ${i === app.active ? 'on' : ''}" data-a="who" data-i="${i}" aria-label="Play as ${esc(p.name)}">${esc(p.name.slice(0, 1).toUpperCase())}</button>`).join('');
 }
 
+function gameRow(action, icon, title, detail) {
+  return `<button class="game-row" data-a="${action}">
+    <span class="game-icon" aria-hidden="true">${icon}</span>
+    <span class="game-copy"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>
+  </button>`;
+}
+
 V.home = () => {
   const p = P(), t = today(), st = E.stats(p, t);
   const s = p.today && p.today.day === t ? p.today : null;
@@ -374,30 +386,39 @@ V.home = () => {
   const goal = s ? s.goal : p.goal;
   const reviewsLeft = s ? s.reviews.length : Math.min(st.due, E.REVIEW_CAP + E.SPOT_CAP);
   const slots = Array.from({ length: goal }, (_, i) => s && s.newDone[i] != null
-    ? `<div class="slot done w">${esc(DB[s.newDone[i]][F.word])}</div>` : `<div class="slot w">?</div>`).join('');
+    ? `<button type="button" class="slot done w">${esc(DB[s.newDone[i]][F.word])}</button>` : `<div class="slot w">?</div>`).join('');
   const tier = E.highestTier(p);
   const tierName = ['', 'Solid', 'Strong', 'Advanced', 'Expert', 'Wordsmith'][tier];
   const pct = n => (100 * n / DB.length).toFixed(2) + '%';
   const secret = E.secretWord(p, t); save();
+  const day = new Date(t * 864e5).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
+  const secretDetail = secret
+    ? (secret.status === 'open' ? `Slip it into a text to ${partnerName(p)} before 9 p.m.` : 'Played today: ' + missionLabel(secret.status))
+    : 'Unlocks after your first learned word';
   return `
-  <div class="top"><div class="brand w"><b>The Last </b><i>Word</i></div>${whoChips()}
+  <div class="top brand-top">${wordmark()}${whoChips()}
     ${app.profiles.length < 2 ? `<button class="who add" data-a="addpartner" aria-label="Add partner on this phone">+</button>` : ''}
     <button class="iconbtn" data-a="settings" aria-label="Settings">${I.gear}</button></div>
-  <p class="small muted" style="margin:0">${esc(p.name)} · Tier ${tier}: ${tierName} · <span class="pill">${I.flame.replace('<svg', '<svg width="15" height="15"')} ${plural(p.streak.count, 'day')}</span></p>
+  <div class="home-profile"><span>${esc(p.name)} · Tier ${tier}: ${tierName}</span><span class="pill">${I.flame.replace('<svg', '<svg width="15" height="15"')} ${plural(p.streak.count, 'day')}</span></div>
   ${testBar()}
-  <div class="deck"><div class="card b1"></div><div class="card b2"></div>
-    <div class="card front ruled"><h3><span>Today's cards</span><span>${done ? 'Done' : esc(new Date((t) * 864e5).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }))}</span></h3>
+  <section class="daily-card" aria-labelledby="daily-title">
+    <div class="daily-landscape">
+      <p>${done ? 'Complete for today' : esc(day)}</p>
+      <h2 id="daily-title">Today’s cards</h2>
+    </div>
+    <div class="daily-body">
       <div class="slots">${slots}</div>
-      <div class="meta"><span><b>${s ? s.newDone.length : 0}/${goal}</b> new words</span><span><b>${reviewsLeft}</b> ${reviewsLeft === 1 ? 'review' : 'reviews'} due</span></div>
+      <div class="daily-meta"><span><b>${s ? s.newDone.length : 0}/${goal}</b> new words</span><span><b>${reviewsLeft}</b> ${reviewsLeft === 1 ? 'review' : 'reviews'} due</span></div>
       ${done ? `<p class="small muted" style="text-align:center;margin:6px 0 0">All done for today. New cards tomorrow.</p>`
              : `<button class="btn coral" data-a="start">${s ? 'Continue' : "Start today's cards"}</button>`}
-    </div></div>
+    </div>
+  </section>
 
-  <div class="sec"><h2>Your words</h2>
+  <div class="sec home-section"><h2>Your words</h2>
     <div class="total"><b>${fmt(st.total)}</b><span class="muted">of ${fmt(DB.length)} words</span></div>
     <div class="bar" role="img" aria-label="${st.mastered} mastered, ${st.learning} learning, ${st.known} known"><i style="width:${pct(st.mastered)};background:var(--sun)"></i><i style="width:${pct(st.learning)};background:var(--coral)"></i><i style="width:${pct(st.known)};background:var(--blue)"></i></div>
     <div class="legend"><span><i style="background:var(--sun)"></i>Mastered</span><span><i style="background:var(--coral)"></i>Learning</span><span><i style="background:var(--blue)"></i>Known</span></div>
-    <div class="score" style="margin-top:12px">
+    <div class="score home-score">
       <div class="stat"><b>${fmt(st.known)}</b><span>Known</span></div>
       <div class="stat"><b>${fmt(st.learned)}</b><span>Learned</span></div>
       <div class="stat"><b>${fmt(st.mastered)}</b><span>Mastered</span></div>
@@ -406,22 +427,22 @@ V.home = () => {
     <p class="small muted">Total = Known + Learned. Retention is first-try reviews right over the last 30 days.</p>
   </div>
 
-  <div class="sec"><h2>Together</h2>
-    <div class="tiles">
-      <button class="tile wide" data-a="secret">${I.secret}<div><b>Today's secret word</b><br><span>${secret ? (secret.status === 'open' ? `Slip it into a text to ${esc(partnerName(p))} before 9 p.m.` : 'Played today: ' + esc(missionLabel(secret.status))) : 'Unlocks after your first learned word'}</span></div></button>
-      <button class="tile" data-a="challenge">${I.code}<b>Challenge ${esc(partnerName(p))}</b><span>Send a live 5-word duel</span></button>
-      <button class="tile" data-a="duel">${I.duel}<b>Couch Duel</b><span>Live 10-round duel</span></button>
-      <button class="tile" data-a="sprint">${I.sprint}<b>Synonym Sprint</b><span>60 seconds - solo or live duel</span></button>
-      <button class="tile" data-a="story">${I.story}<b>Micro-Story Swap</b><span>Four words, a sentence each</span></button>
+  <div class="sec home-section"><h2>Together</h2>
+    <div class="game-list">
+      ${gameRow('secret', I.secret, 'Today’s secret word', secretDetail)}
+      ${gameRow('challenge', I.code, 'Challenge ' + partnerName(p), 'Send a live 5-word duel')}
+      ${gameRow('duel', I.duel, 'Couch Duel', 'Live 10-round duel')}
+      ${gameRow('sprint', I.sprint, 'Synonym Sprint', '60 seconds · solo or live duel')}
+      ${gameRow('story', I.story, 'Micro-Story Swap', 'Four words, a sentence each')}
     </div>
     <p class="small muted">Couple points: <b>${fmt(app.couplePoints || 0)}</b> · ${esc(app.profiles.map(x => x.name + ' ' + x.points).join(' · '))} · <button class="link" style="padding:0" data-a="names">Change names</button></p>
   </div>
 
-  <div class="sec"><h2>Quick games</h2>
-    <div class="tiles">
-      <button class="tile" data-a="match">${I.match}<b>Word Match</b><span>Six pairs against the clock</span></button>
-      <button class="tile" data-a="scramble">${I.scramble}<b>Scramble</b><span>Rebuild a word from its letters</span></button>
-      <button class="tile wide" data-a="reviewwords"><div><b>Review Words</b><br><span>Learned in the last X days or words you already knew</span></div></button>
+  <div class="sec home-section"><h2>Quick games</h2>
+    <div class="game-list">
+      ${gameRow('match', I.match, 'Word Match', 'Six pairs against the clock')}
+      ${gameRow('scramble', I.scramble, 'Scramble', 'Rebuild a word from its letters')}
+      ${gameRow('reviewwords', I.book, 'Review Words', 'Revisit learned and familiar words')}
     </div></div>
   <div class="foot"><button class="link" data-a="settings">Settings</button><button class="link" data-a="about">About and sources</button></div>`;
 };
