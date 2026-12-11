@@ -277,19 +277,8 @@ function voiceLabel(v) {
   const region = ((v.lang || '').split(/[-_]/)[1] || '').toUpperCase();
   return v.name.replace(/^Microsoft /, '').replace(/ - English \(.*\)$/, '') + ' · ' + (ACCENT[region] || v.lang);
 }
-function speak(text) {
-  if (!canSpeak || !app.voice) return;
-  const v = chosenVoice();
-  if (!v) return;                               // no on-device voice: stay quiet rather than let the system pick an online one
-  const rate = app.voiceSlow ? 0.7 : 0.92, tts = nativeTTS();
-  if (tts) { tts.speak({ text, lang: v.lang, rate, voice: v.index != null ? v.index : undefined }).catch(() => {}); return; }
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = v.lang; u.voice = v; u.rate = rate;
-    speechSynthesis.speak(u);
-  } catch (e) { /* no voice */ }
-}
+function speakWeb(text, v, rate) { if (typeof window.speechSynthesis === 'undefined') return; try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = v ? v.lang : 'en-US'; if (v && v.index == null) u.voice = v; u.rate = rate; speechSynthesis.speak(u); } catch (e) {} }
+function speak(text) { if (!canSpeak || !app.voice) return; if (!voices.length) loadVoices(); const v = chosenVoice(); const rate = app.voiceSlow ? 0.7 : 0.92, tts = nativeTTS(); if (tts) { const opts = { text, lang: v ? v.lang : 'en-US', rate }; if (v && v.index != null) opts.voice = v.index; tts.speak(opts).catch(() => speakWeb(text, v, rate)); return; } speakWeb(text, v, rate); }
 function voiceSettings() {
   const cur = chosenVoice(), natural = voices.some(v => /premium|enhanced|natural|neural/i.test(v.name));
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
