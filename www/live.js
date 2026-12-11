@@ -36,7 +36,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.profiles) && parsed.profiles[parsed.active]) {
-          return parsed.profiles[parsed.active].name || 'Player';
+          const player = parsed.profiles[parsed.active];
+          return window.CoupletsEngine.royalName(player.name, player.gender) || 'Player';
         }
       }
     } catch (e) {}

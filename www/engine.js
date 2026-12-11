@@ -51,10 +51,20 @@
   function tierOfIndex(i) { return 1 + Math.min(4, Math.floor(i / 2000)); }
 
   // ------------------------------------------------------------ profiles
-  function newProfile(name, color, goal) {
+  function royalName(name, gender) {
+    if (!name) return '';
+    if (gender === 'male') return 'Prince ' + name;
+    if (gender === 'female') return 'Princess ' + name;
+    return name;
+  }
+
+  function validGender(gender) { return gender === '' || gender === 'male' || gender === 'female'; }
+
+  function newProfile(name, color, goal, gender) {
     return {
       id: 'p' + hashStr(name + ':' + Date.now() + ':' + Math.random()).toString(36),
       name: name, color: color || 'coral', goal: goal || 3,
+      gender: validGender(gender) ? gender : '',
       pointer: 1500, upStreak: 0,
       words: {},              // id -> {s:'known'|'learning'|'mastered', box, due, spot, learnedOn, misses}
       history: {},            // day -> [firstTryRight, total] for reviews
@@ -432,12 +442,12 @@
     learning: ['s', 'box', 'due', 'learnedOn', 'misses', 'fromKnown', 'fresh', 'masteredOn'],
     mastered: ['s', 'box', 'due', 'learnedOn', 'misses', 'fromKnown', 'fresh', 'masteredOn']
   };
-  var PROFILE_FIELDS = ['id', 'name', 'color', 'goal', 'pointer', 'upStreak', 'words', 'history', 'streak', 'today',
+  var PROFILE_FIELDS = ['id', 'name', 'gender', 'color', 'goal', 'pointer', 'upStreak', 'words', 'history', 'streak', 'today',
     'points', 'daysPlayed', 'missions', 'hardMode', 'sprintBest', 'lastChallenge', 'countedReplies'];
   var SESSION_FIELDS = ['day', 'goal', 'phase', 'reviews', 'newDone', 'knownToday', 'refreshed', 'seen', 'shown',
     'current', 'quiz', 'quizPos', 'res', 'complete'];
   var RES_FIELDS = ['reviewsOk', 'reviewsTotal', 'quizFirst', 'quizTotal', 'newKnown'];
-  var APP_FIELDS = ['v', 'profiles', 'active', 'dayOffset', 'voice', 'voiceURI', 'voiceSlow', 'couplePoints', 'partnerName', 'savedAt'];
+  var APP_FIELDS = ['v', 'profiles', 'active', 'dayOffset', 'voice', 'voiceURI', 'voiceSlow', 'couplePoints', 'partnerName', 'partnerGender', 'savedAt'];
   var MISSION_STATUS = ['open', 'sneaked', 'caught', 'skipped'];
 
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -569,6 +579,10 @@
       missions: {},
       hardMode: typeof raw.hardMode === 'boolean' ? raw.hardMode : fx.fix(at + '.hardMode', false)
     };
+    if (has(raw, 'gender')) {
+      if (validGender(raw.gender)) p.gender = raw.gender;
+      else fx.fix(at + '.gender');
+    }
     if (isObj(raw.words)) {
       Object.keys(raw.words).forEach(function (k) {
         if (!numKey(k, dbSize - 1)) { fx.fix(at + '.words.key'); return; }
@@ -647,6 +661,10 @@
       couplePoints: isInt(raw.couplePoints, 0, 1e9) ? raw.couplePoints : fx.fix('couplePoints', 0),
       partnerName: partner === raw.partnerName ? partner : fx.fix('partnerName', partner)
     };
+    if (has(raw, 'partnerGender')) {
+      if (validGender(raw.partnerGender)) state.partnerGender = raw.partnerGender;
+      else fx.fix('partnerGender');
+    }
     if (has(raw, 'voiceURI')) { if (typeof raw.voiceURI === 'string' && raw.voiceURI.length <= 500) state.voiceURI = raw.voiceURI; else fx.fix('voiceURI'); }
     if (has(raw, 'voiceSlow')) { if (typeof raw.voiceSlow === 'boolean') state.voiceSlow = raw.voiceSlow; else fx.fix('voiceSlow'); }
     if (has(raw, 'savedAt')) { if (isInt(raw.savedAt, 0, 1e14)) state.savedAt = raw.savedAt; else fx.fix('savedAt'); }
@@ -658,7 +676,7 @@
     STATE_V: STATE_V, sanitizeState: sanitizeState, normalizeCode: normalizeCode,
     F: F, REVIEW_CAP: REVIEW_CAP, SPOT_CAP: SPOT_CAP, tune: tune, SPOT_DAYS: SPOT_DAYS, KEEP_FRESH: KEEP_FRESH,
     rngFrom: rngFrom, hashStr: hashStr, shuffle: shuffle, dayNumber: dayNumber, tierOfIndex: tierOfIndex,
-    newProfile: newProfile, stats: stats, dueList: dueList, highestTier: highestTier,
+    newProfile: newProfile, royalName: royalName, stats: stats, dueList: dueList, highestTier: highestTier,
     onKnown: onKnown, onUnknown: onUnknown, pickNew: pickNew,
     startSession: startSession, nextCard: nextCard, answerCard: answerCard, finishLesson: finishLesson,
     buildQuiz: buildQuiz, answerQuiz: answerQuiz, finishSession: finishSession,

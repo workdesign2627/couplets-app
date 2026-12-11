@@ -24,7 +24,11 @@ const testDate = () => new Date(today() * 864e5).toLocaleDateString('en-US', { w
 const P = () => app.profiles[app.active];
 const partnerOf = p => app.profiles.find(x => x !== p) || null;
 const missionLabel = s => s === 'sneaked' ? 'slipped in unnoticed' : s === 'caught' ? 'caught' : s === 'skipped' ? 'skipped' : 'open';
-const partnerName = p => { const q = partnerOf(p); return q ? q.name : (app.partnerName || 'your partner'); };
+const profileName = p => E.royalName(p.name, p.gender);
+const partnerName = p => {
+  const q = partnerOf(p);
+  return q ? profileName(q) : (E.royalName(app.partnerName, app.partnerGender) || 'your partner');
+};
 // Phone apps (Capacitor): Android's app view has no speech voice, so there the words are read by the
 // @capacitor-community/text-to-speech plugin, which uses the phone's own voices (see the kit README).
 function nativeTTS() {
@@ -297,6 +301,7 @@ function go(view, extra) { if (ui.view === 'sprint' && ui.g && ui.g.running) fin
 
 const svg = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra || ''}>${d}</svg>`;
 const I = {
+  crown: svg('<path d="m3 6 5 4 4-6 4 6 5-4-2 12H5L3 6Zm2 15h14"/>'),
   book: svg('<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
@@ -335,7 +340,16 @@ function myPool(p, min) {
 const V = {};
 
 function wordmark() {
-  return '<div class="brand" role="img" aria-label="The Last Word"><span aria-hidden="true">The Last</span><b aria-hidden="true">Word</b></div>';
+  return `<div class="brand" role="img" aria-label="The Last Word">
+    <span aria-hidden="true">${I.crown} The Last</span><b aria-hidden="true">Word</b>
+  </div>`;
+}
+
+function genderField(id, label, value = '') {
+  const options = [['', 'No title'], ['male', 'Male (Prince)'], ['female', 'Female (Princess)']];
+  return `<label for="${id}">${label} <span class="small muted">(optional)</span></label>
+    <select id="${id}">${options.map(([key, text]) =>
+      `<option value="${key}"${key === value ? ' selected' : ''}>${text}</option>`).join('')}</select>`;
 }
 
 V.loading = () => `<div class="loading-screen">${wordmark()}
@@ -352,8 +366,10 @@ V.welcome = () => `
       <div class="meta"><span>Flash cards first. Miss one and it becomes a lesson.</span></div></div></div>
   <form id="welcome" class="sec" autocomplete="off" novalidate>
     <label for="w-name">Your first name</label><input id="w-name" type="text" maxlength="20" autocomplete="off" autocapitalize="words" aria-describedby="w-err">
+    ${genderField('w-gender', 'Your gender')}
     <label for="w-partner">Your partner's first name</label><input id="w-partner" type="text" maxlength="20" autocomplete="off" autocapitalize="words" aria-describedby="w-err">
-    <p class="small muted" style="margin:6px 0 0">You can change both names anytime in Settings.</p>
+    ${genderField('w-partner-gender', "Your partner's gender")}
+    <p class="small muted" style="margin:6px 0 0">You can change names and titles in Settings.</p>
     <div class="note" style="margin-top:8px">Playing on one phone together? Tick the box and you each get your own progress here.</div>
     <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input id="w-same" type="checkbox" style="width:22px;height:22px"> We'll share this phone</label>
     <label>New words a day</label>
@@ -369,12 +385,56 @@ function topBar(title) {
   return `<div class="top"><button class="iconbtn" data-a="home" aria-label="Back">${I.back}</button><h2 style="margin-right:auto">${esc(title)}</h2>${whoChips()}</div>`;
 }
 function whoChips() {
-  return app.profiles.map((p, i) => `<button class="who c-${esc(p.color)} ${i === app.active ? 'on' : ''}" data-a="who" data-i="${i}" aria-label="Play as ${esc(p.name)}">${esc(p.name.slice(0, 1).toUpperCase())}</button>`).join('');
+  return app.profiles.map((p, i) => `<button class="who c-${esc(p.color)} ${i === app.active ? 'on' : ''}" data-a="who" data-i="${i}" aria-label="Play as ${esc(profileName(p))}">${esc(p.name.slice(0, 1).toUpperCase())}</button>`).join('');
 }
 
-function gameRow(action, icon, title, detail) {
+const royalIcons = {
+  secret: `
+    <path fill="#f8dd9c" d="M4 7h24v17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/>
+    <path fill="#fff0bc" d="m4 7 11 10a2 2 0 0 0 2 0L28 7Z"/>
+    <circle fill="#c6475c" cx="17" cy="19" r="5"/>
+    <path stroke="#ffd6ad" d="M17 16.5v5m-2.5-2.5h5"/>`,
+  challenge: `
+    <path fill="#efac40" d="m4 9 7 5 5-9 5 9 7-5-3 16H7Z"/>
+    <path fill="#ffe077" d="M7 22h18v4H7Z"/>
+    <path fill="#bd4670" d="m16 14 3 3-3 3-3-3Z"/>
+    <circle fill="#ffe890" cx="4" cy="9" r="2"/>
+    <circle fill="#ffe890" cx="16" cy="5" r="2"/>
+    <circle fill="#ffe890" cx="28" cy="9" r="2"/>`,
+  duel: `
+    <path fill="#e0edf6" d="M25 4h4v5L14 24l-4-4Z"/>
+    <path fill="#dd9c44" d="m8 18 7 7-2 2-7-7Zm2 6-5 5-2-2 5-5Z"/>
+    <path fill="#b6c4df" d="M3 4h5l15 16-4 4L3 9Z"/>
+    <path fill="#efb756" d="m24 18 2 2-7 7-2-2Zm-2 6 2-2 5 5-2 2Z"/>`,
+  sprint: `
+    <path fill="#b9dfe0" d="M8 5h16v5c0 3-5 5-7 6 2 1 7 3 7 6v5H8v-5c0-3 5-5 7-6-2-1-7-3-7-6Z"/>
+    <path fill="#f4bc52" stroke="none" d="M10 11h12l-6 4Zm0 13 6-5 6 5Z"/>
+    <rect fill="#d58d42" x="6" y="3" width="20" height="4" rx="1"/>
+    <rect fill="#d58d42" x="6" y="25" width="20" height="4" rx="1"/>`,
+  story: `
+    <path fill="#c2a3dd" d="M27 4c-9-2-17 6-17 14l4 3c8-1 15-9 13-17Z"/>
+    <path fill="none" d="M7 24 22 9m-7 8h5m-2-3 1-4"/>
+    <rect fill="#465685" x="4" y="23" width="13" height="6" rx="2"/>
+    <path stroke="#e7b96d" d="M7 25.5h7"/>`,
+  match: `
+    <path fill="#b65372" d="M4 6l9 2 1 9c-1 5-4 8-8 9-3-4-4-7-3-12Z"/>
+    <path fill="#3e8b8a" d="m17 8 10-3 2 10c1 5-1 9-5 12-5-2-7-5-8-10Z"/>
+    <path fill="#ffdc82" d="m8 11 3 4-3 3-3-3Zm14 0 4 3-2 4-4-3Z"/>`,
+  scramble: `
+    <path fill="#f0c678" d="M8 5h15a3 3 0 0 1 0 6h-2v14H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/>
+    <path fill="#ffe9b0" d="M9 5h14c-2 0-3 2-3 4v12H8a3 3 0 0 0-3 3V8a3 3 0 0 1 4-3Z"/>
+    <path fill="#c89052" d="M5 24a3 3 0 0 1 3-3h17v3a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z"/>
+    <path fill="none" d="M10 11h7m-7 4h5"/>`,
+  reviewwords: `
+    <path fill="#534d8b" d="M3 7c6-2 10-1 13 2 3-3 7-4 13-2v17c-6-2-10-1-13 2-3-3-7-4-13-2Z"/>
+    <path fill="#fff0bc" d="M6 5c5-1 8 1 10 3 2-2 5-4 10-3v16c-5-1-8 1-10 3-2-2-5-4-10-3Z"/>
+    <path fill="none" d="M16 8v16m-7-13 3 1m-3 3 3 1m8-4 3-1m-3 5 3-1"/>
+    <path fill="#be5372" d="M20 5h3v7l-1.5-1-1.5 1Z"/>`
+};
+
+function gameRow(action, title, detail) {
   return `<button class="game-row" data-a="${action}">
-    <span class="game-icon" aria-hidden="true">${icon}</span>
+    <span class="game-icon" aria-hidden="true"><svg viewBox="0 0 32 32" stroke="#432946" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${royalIcons[action]}</svg></span>
     <span class="game-copy"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>
   </button>`;
 }
@@ -399,22 +459,22 @@ V.home = () => {
   <div class="top brand-top">${wordmark()}${whoChips()}
     ${app.profiles.length < 2 ? `<button class="who add" data-a="addpartner" aria-label="Add partner on this phone">+</button>` : ''}
     <button class="iconbtn" data-a="settings" aria-label="Settings">${I.gear}</button></div>
-  <div class="home-profile"><span>${esc(p.name)} · Tier ${tier}: ${tierName}</span><span class="pill">${I.flame.replace('<svg', '<svg width="15" height="15"')} ${plural(p.streak.count, 'day')}</span></div>
+  <div class="home-profile"><span>${esc(profileName(p))} · Tier ${tier}: ${tierName}</span><span class="pill">${I.flame.replace('<svg', '<svg width="15" height="15"')} ${plural(p.streak.count, 'day')}</span></div>
   ${testBar()}
   <section class="daily-card" aria-labelledby="daily-title">
     <div class="daily-landscape">
       <p>${done ? 'Complete for today' : esc(day)}</p>
-      <h2 id="daily-title">Today’s cards</h2>
+      <h2 id="daily-title">Today at court</h2>
     </div>
     <div class="daily-body">
       <div class="slots">${slots}</div>
       <div class="daily-meta"><span><b>${s ? s.newDone.length : 0}/${goal}</b> new words</span><span><b>${reviewsLeft}</b> ${reviewsLeft === 1 ? 'review' : 'reviews'} due</span></div>
       ${done ? `<p class="small muted" style="text-align:center;margin:6px 0 0">All done for today. New cards tomorrow.</p>`
-             : `<button class="btn coral" data-a="start">${s ? 'Continue' : "Start today's cards"}</button>`}
+             : `<button class="btn coral" data-a="start">${s ? 'Continue today’s cards' : 'Begin today’s cards'}</button>`}
     </div>
   </section>
 
-  <div class="sec home-section"><h2>Your words</h2>
+  <div class="sec home-section"><h2>Your word collection</h2>
     <div class="total"><b>${fmt(st.total)}</b><span class="muted">of ${fmt(DB.length)} words</span></div>
     <div class="bar" role="img" aria-label="${st.mastered} mastered, ${st.learning} learning, ${st.known} known"><i style="width:${pct(st.mastered)};background:var(--sun)"></i><i style="width:${pct(st.learning)};background:var(--coral)"></i><i style="width:${pct(st.known)};background:var(--blue)"></i></div>
     <div class="legend"><span><i style="background:var(--sun)"></i>Mastered</span><span><i style="background:var(--coral)"></i>Learning</span><span><i style="background:var(--blue)"></i>Known</span></div>
@@ -427,22 +487,22 @@ V.home = () => {
     <p class="small muted">Total = Known + Learned. Retention is first-try reviews right over the last 30 days.</p>
   </div>
 
-  <div class="sec home-section"><h2>Together</h2>
+  <div class="sec home-section"><h2>At the royal court</h2>
     <div class="game-list">
-      ${gameRow('secret', I.secret, 'Today’s secret word', secretDetail)}
-      ${gameRow('challenge', I.code, 'Challenge ' + partnerName(p), 'Send a live 5-word duel')}
-      ${gameRow('duel', I.duel, 'Couch Duel', 'Live 10-round duel')}
-      ${gameRow('sprint', I.sprint, 'Synonym Sprint', '60 seconds · solo or live duel')}
-      ${gameRow('story', I.story, 'Micro-Story Swap', 'Four words, a sentence each')}
+      ${gameRow('secret', 'The secret word', secretDetail)}
+      ${gameRow('challenge', 'Challenge ' + partnerName(p), 'Send a royal invitation to a 5-word duel')}
+      ${gameRow('duel', 'Couch Duel', 'Live 10-round duel')}
+      ${gameRow('sprint', 'Synonym Sprint', 'Race the hourglass · 60 seconds solo or live')}
+      ${gameRow('story', 'Micro-Story Swap', 'Write a tale together, one sentence at a time')}
     </div>
     <p class="small muted">Couple points: <b>${fmt(app.couplePoints || 0)}</b> · ${esc(app.profiles.map(x => x.name + ' ' + x.points).join(' · '))} · <button class="link" style="padding:0" data-a="names">Change names</button></p>
   </div>
 
-  <div class="sec home-section"><h2>Quick games</h2>
+  <div class="sec home-section"><h2>Castle pastimes</h2>
     <div class="game-list">
-      ${gameRow('match', I.match, 'Word Match', 'Six pairs against the clock')}
-      ${gameRow('scramble', I.scramble, 'Scramble', 'Rebuild a word from its letters')}
-      ${gameRow('reviewwords', I.book, 'Review Words', 'Revisit learned and familiar words')}
+      ${gameRow('match', 'Word Match', 'Six pairs against the hourglass')}
+      ${gameRow('scramble', 'Scramble', 'Reassemble the letters on the scroll')}
+      ${gameRow('reviewwords', 'Review Words', 'Revisit learned words in the royal library')}
     </div></div>
   <div class="foot"><button class="link" data-a="settings">Settings</button><button class="link" data-a="about">About and sources</button></div>`;
 };
@@ -649,7 +709,7 @@ function mcq(g, action) {
 V.duel = () => {
   const g = ui.g, p = P();
   if (!g) {
-    const names = app.profiles.length > 1 ? app.profiles.map(x => x.name) : [p.name, partnerName(p) === 'your partner' ? 'Partner' : partnerName(p)];
+    const names = app.profiles.length > 1 ? app.profiles.map(profileName) : [profileName(p), partnerName(p) === 'your partner' ? 'Partner' : partnerName(p)];
     return topBar('Couch Duel') + `<p class="muted">Ten rounds of definitions from both of your word lists. Pass the phone each turn. A question about your partner's word is worth 2 points; a miss can be stolen.</p>
       <div class="vs"><div class="p"><span class="who c-coral">${esc(names[0][0])}</span>${esc(names[0])}</div><div class="muted">vs</div><div class="p">${esc(names[1])}<span class="who c-blue">${esc(names[1][0])}</span></div></div>
       <button class="btn coral" data-a="duelgo" data-n0="${esc(names[0])}" data-n1="${esc(names[1])}">Start the duel</button>`;
@@ -709,6 +769,7 @@ function setScramble(g) {
 
 V.settings = () => {
   const p = P();
+  const partner = partnerOf(p);
   const off = app.dayOffset || 0;
   const release = webRelease();
   return topBar('Settings') + `
@@ -720,7 +781,9 @@ V.settings = () => {
     </div>
     <form id="names" class="sec" style="margin-top:4px" autocomplete="off" novalidate><h2>Names</h2>
       <label for="s-mine">Your name</label><input id="s-mine" type="text" maxlength="20" autocapitalize="words" value="${esc(p.name)}" aria-describedby="n-err">
+      ${genderField('s-gender', 'Your gender', p.gender)}
       <label for="s-theirs">Your partner's name${partnerOf(p) ? ' (plays on this phone)' : ' (plays on their own phone)'}</label><input id="s-theirs" type="text" maxlength="20" autocapitalize="words" value="${esc(partnerOf(p) ? partnerOf(p).name : (app.partnerName || ''))}" aria-describedby="n-err">
+      ${genderField('s-partner-gender', "Your partner's gender", partner ? partner.gender : app.partnerGender)}
       <p class="fb bad" id="n-err" role="alert" hidden></p>
       <button class="btn sm" style="margin-top:10px" type="submit">Save names</button></form>
     <div class="sec"><h2>Playing</h2>
@@ -959,7 +1022,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 V.sprint = () => {
   const g = ui.g, p = P();
   if (!g) return topBar('Synonym Sprint') + `<p class="muted">Match each word to its everyday synonym, as many as you can in 60 seconds. A right answer scores 10, plus 2 for every answer in a row (up to +10). Play solo, or pass the phone between sprints.</p>
-    <div class="note">Playing as <b>${esc(p.name)}</b>${p.sprintBest ? ` · best ${fmt(p.sprintBest)}` : ''}. Each right answer adds a couple point.</div>
+    <div class="note">Playing as <b>${esc(profileName(p))}</b>${p.sprintBest ? ` · best ${fmt(p.sprintBest)}` : ''}. Each right answer adds a couple point.</div>
     <button class="btn coral" style="margin-top:14px" data-a="sprintgo">Start 60-second sprint</button>`;
   if (g.done) return topBar('Synonym Sprint') + `<div class="card party"><div class="muted">${esc(g.name)} scored</div><div class="big w">${fmt(g.score)}</div>
     <p class="muted">${plural(g.right, 'right answer')} · best streak ${g.best}${g.newBest ? ' · new personal best' : ''}</p></div>
@@ -980,7 +1043,7 @@ A.sprintgo = () => {
   const p = P();
   stopTimers();
   const ids = E.sprintPool(DB, app.profiles, p, rng, 60);
-  ui.g = { player: app.active, name: p.name, ids, idx: 0, score: 0, streak: 0, best: 0, right: 0, picked: null,
+  ui.g = { player: app.active, name: profileName(p), ids, idx: 0, score: 0, streak: 0, best: 0, right: 0, picked: null,
     running: true, done: false, end: Date.now() + SPRINT_MS, choices: E.synonymChoices(DB, ids[0], rng) };
   render(); window.scrollTo(0, 0);
   timer = setInterval(sprintTick, 250);       // reads the real clock, so it stays right if the phone slows timers
@@ -1038,7 +1101,7 @@ function finishSprint(reason) {
 const storyDef = id => { const d = DB[id][F.def]; return d.length > 90 ? d.slice(0, 87).replace(/\s+\S*$/, '') + '…' : d; };
 function storyPlayers() {
   const p = P(), q = partnerOf(p);
-  return [{ name: p.name, color: p.color }, { name: q ? q.name : (app.partnerName || 'Partner'), color: q ? q.color : (p.color === 'blue' ? 'coral' : 'blue') }];
+  return [{ name: profileName(p), color: p.color }, { name: partnerName(p) === 'your partner' ? 'Partner' : partnerName(p), color: q ? q.color : (p.color === 'blue' ? 'coral' : 'blue') }];
 }
 function newStory(previous) { return { ids: E.storyWords(DB, app.profiles, P(), rng, previous), used: {}, turn: 0, paid: false }; }
 V.story = () => {
@@ -1068,10 +1131,11 @@ A.storydeal = () => { ui.g = newStory(ui.g ? ui.g.ids : null); render(); };
 // profile + settings actions
 A.addpartner = () => go('addpartner');
 A.names = () => { go('settings'); const f = document.getElementById('s-mine'); if (f) { f.focus(); f.select(); } };
-V.addpartner = () => topBar('Add partner') + `<form id="addp" autocomplete="off" novalidate><label for="a-name">Partner's first name</label><input id="a-name" type="text" maxlength="20" autocapitalize="words" value="${esc(app.partnerName || '')}" aria-describedby="a-err"><p class="fb bad" id="a-err" role="alert" hidden></p>
+V.addpartner = () => topBar('Add partner') + `<form id="addp" autocomplete="off" novalidate><label for="a-name">Partner's first name</label><input id="a-name" type="text" maxlength="20" autocapitalize="words" value="${esc(app.partnerName || '')}" aria-describedby="a-err">
+  ${genderField('a-gender', "Your partner's gender", app.partnerGender)}<p class="fb bad" id="a-err" role="alert" hidden></p>
   <p class="small muted">They get their own word stream and scoreboard on this phone. Switch players with the coloured letters at the top.</p><button class="btn blue" type="submit">Add</button></form>`;
 A.removepartner = () => { ui.confirmRemove = true; render(); };
-A.removeyes = () => { const p = P(), q = partnerOf(p); if (!q) return; app.profiles = [p]; app.active = 0; app.partnerName = q.name; save(); toast(`${q.name} now plays on their own phone`); go('settings'); };
+A.removeyes = () => { const p = P(), q = partnerOf(p); if (!q) return; app.profiles = [p]; app.active = 0; app.partnerName = q.name; app.partnerGender = q.gender || ''; save(); toast(`${profileName(q)} now plays on their own phone`); go('settings'); };
 A.goal = d => { P().goal = Number(d.n); save(); render(); };
 A.hard = d => { P().hardMode = d.v === '1'; save(); render(); };
 A.voice = d => { app.voice = d.v === '1'; save(); render(); };
@@ -1189,7 +1253,15 @@ A.rescuefresh = () => {
 };
 A.reset = () => { ui.confirmReset = true; render(); };
 A.resetyes = () => { app = fresh(); KEPT_SLOTS.forEach(dropKept); writeNow(); go('welcome', { goal: 3 }); };
-A.wgoal = d => { ui.goal = Number(d.n); const f = document.getElementById('welcome'); const vals = f ? [document.getElementById('w-name').value, document.getElementById('w-partner').value, document.getElementById('w-same').checked] : null; render(); if (vals) { document.getElementById('w-name').value = vals[0]; document.getElementById('w-partner').value = vals[1]; document.getElementById('w-same').checked = vals[2]; } };
+A.wgoal = d => {
+  ui.goal = Number(d.n);
+  const fields = ['w-name', 'w-gender', 'w-partner', 'w-partner-gender'];
+  const values = fields.map(id => document.getElementById(id).value);
+  const samePhone = document.getElementById('w-same').checked;
+  render();
+  fields.forEach((id, i) => { document.getElementById(id).value = values[i]; });
+  document.getElementById('w-same').checked = samePhone;
+};
 
 // ---------------------------------------------------------------- events
 root.addEventListener('click', e => {
@@ -1206,21 +1278,34 @@ root.addEventListener('submit', e => {
     const bad = nameProblem(name, partner);
     if (bad) { formError('w-err', bad[1], bad[0] === 'mine' ? 'w-name' : 'w-partner'); return; }
     app = fresh();
-    app.profiles.push(E.newProfile(name, 'coral', ui.goal || 3));
-    if (same) app.profiles.push(E.newProfile(partner, 'blue', ui.goal || 3));
-    else app.partnerName = partner;
+    app.profiles.push(E.newProfile(name, 'coral', ui.goal || 3, val('w-gender')));
+    if (same) app.profiles.push(E.newProfile(partner, 'blue', ui.goal || 3, val('w-partner-gender')));
+    else {
+      app.partnerName = partner;
+      app.partnerGender = val('w-partner-gender');
+    }
     save(); go('home');
   } else if (id === 'names') {
     const p = P(), q = partnerOf(p), mine = cleanName(val('s-mine')), theirs = cleanName(val('s-theirs'));
     const bad = nameProblem(mine, theirs);
     if (bad) { formError('n-err', bad[1], bad[0] === 'mine' ? 's-mine' : 's-theirs'); return; }
     p.name = mine;
-    if (q) q.name = theirs; else app.partnerName = theirs;
-    save(); toast('Names saved'); render();
+    p.gender = val('s-gender');
+    if (q) {
+      q.name = theirs;
+      q.gender = val('s-partner-gender');
+    } else {
+      app.partnerName = theirs;
+      app.partnerGender = val('s-partner-gender');
+    }
+    save(); toast('Names and titles saved'); render();
   } else if (id === 'addp') {
     const name = cleanName(val('a-name')), bad = nameProblem(P().name, name);
     if (bad) { formError('a-err', bad[0] === 'theirs' && name ? bad[1] : "Please enter your partner's first name.", 'a-name'); return; }
-    app.profiles.push(E.newProfile(name, 'blue', P().goal)); app.partnerName = ''; save(); go('home');
+    app.profiles.push(E.newProfile(name, 'blue', P().goal, val('a-gender')));
+    app.partnerName = '';
+    app.partnerGender = '';
+    save(); go('home');
   } else if (id === 'qtype') quizAnswer(val('q-in'));
   else if (id === 'enter') {
     const code = val('e-in'), dec = E.decodeChallenge(code, DB.length);
