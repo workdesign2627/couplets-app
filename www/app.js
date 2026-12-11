@@ -711,6 +711,11 @@ V.settings = () => {
     ${TEST_TOOLS ? `<div class="sec"><h2>Test days</h2><p class="small muted">Prototype only: jump ahead to see words come back as reviews after 1, 3, 7 and 30 days. The test day is <b>${esc(testDate())}</b>, ${off ? `${plural(off, 'day')} ahead of today` : 'the real date'}. The same buttons are on the home screen.</p>
       <div class="wrap">${JUMPS.map(n => `<button class="btn ghost sm" data-a="jump" data-d="${n}">+${plural(n, 'day')}</button>`).join('')}<button class="btn ghost sm" data-a="jump" data-d="0">Real date</button></div></div>` : ''}
     ${backupSection()}
+    <div class="sec"><h2>App updates</h2>
+      <button class="btn ghost sm" data-a="checkupdate">Check for updates</button>
+      <p id="update-status" class="small muted" role="status" hidden></p>
+      <button class="btn sm" id="apply-update" data-a="applyupdate" hidden>Open updated app</button>
+    </div>
     <div class="sec"><h2>Start over</h2>${ui.confirmReset ? `<p>This erases all progress on this phone, including any kept copies.</p><div class="row"><button class="btn ghost" data-a="settings">Keep it</button><button class="btn coral" data-a="resetyes">Erase</button></div>` : `<button class="btn ghost sm" data-a="reset">Erase all progress</button>`}</div>`;
 };
 
@@ -1049,6 +1054,54 @@ A.hard = d => { P().hardMode = d.v === '1'; save(); render(); };
 A.voice = d => { app.voice = d.v === '1'; save(); render(); };
 A.vslow = d => { app.voiceSlow = d.v === '1'; save(); render(); speak('serendipity'); };
 A.vtest = () => speak("Here is how your words will sound: serendipity.");
+A.checkupdate = async (d, button) => {
+  const status = document.getElementById('update-status');
+  const apply = document.getElementById('apply-update');
+  status.hidden = false;
+  apply.hidden = true;
+  const installed = document.querySelector('meta[name="tlw-release"]')?.content;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    status.textContent = 'Update this installed APK by installing a newer signed build.';
+    return;
+  }
+  if (!/^[a-f0-9]{40}$/.test(installed || '')) {
+    status.textContent = 'Update checks are available on the published web app.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Checking for updates…';
+  try {
+    const entry = new URL('./index.html', location.href);
+    entry.searchParams.set('check', Date.now());
+    const response = await fetch(entry, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('Update check failed');
+    const html = await response.text();
+    const latest = html.match(/<meta name="tlw-release" content="([a-f0-9]{40})">/)?.[1];
+    if (!latest) throw new Error('Release information unavailable');
+    if (latest === installed) {
+      status.textContent = 'You’re up to date.';
+    } else {
+      status.textContent = 'An update is available.';
+      apply.dataset.release = latest;
+      apply.hidden = false;
+    }
+  } catch {
+    status.textContent = 'Couldn’t check for updates. Check your connection and try again.';
+  } finally {
+    button.disabled = false;
+  }
+};
+A.applyupdate = d => {
+  if (!/^[a-f0-9]{40}$/.test(d.release || '')) return;
+  if (saveT) writeNow();
+  if (saveFailed) {
+    document.getElementById('update-status').textContent = 'Back up your progress before opening the update.';
+    return;
+  }
+  const entry = new URL(location.href);
+  entry.searchParams.set('release', d.release);
+  location.replace(entry);
+};
 A.jump = d => { if (!TEST_TOOLS) return; const n = Number(d.d); app.dayOffset = n ? (app.dayOffset || 0) + n : 0; save(); toast(n ? `Jumped ahead ${plural(n, 'day')}: ${testDate()}` : 'Back to the real date'); render(); };
 A.showpass = (d, t) => {
   const f = document.getElementById('s-pass'); if (!f) return;

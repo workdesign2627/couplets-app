@@ -15,6 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp the published web app
+        run: |
+          sed -i -E \
+            -e "s/(name=\"tlw-release\" content=\")local\"/\1${GITHUB_SHA}\"/" \
+            -e "s|(<script src=\"[^\"]+\.js)\"|\1?v=${GITHUB_SHA}\"|g" \
+            www/index.html
+          grep -F "name=\"tlw-release\" content=\"${GITHUB_SHA}\"" www/index.html > /dev/null
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./www
