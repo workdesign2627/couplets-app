@@ -282,7 +282,6 @@ function speak(text) { if (!canSpeak || !app.voice) return; if (!voices.length) 
 function voiceSettings() {
   const cur = chosenVoice(), natural = voices.some(v => /premium|enhanced|natural|neural/i.test(v.name));
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
-  if (!voices.length) return `<p class="small muted">The Last Word uses only voices stored on this device, so words are never sent anywhere to be read aloud. No English voice has been found yet: ${apple ? 'download one in Settings: Accessibility, Read &amp; Speak (called Spoken Content before iOS 26), Voices, English' : "add an English voice in your device's text-to-speech settings and download it for offline use"}, then come back here.</p>`;
   return `${voices.length > 1 ? `<label for="s-voice">Voice</label><select id="s-voice">${voices.map(v => `<option value="${esc(v.voiceURI)}" ${v === cur ? 'selected' : ''}>${esc(voiceLabel(v))}</option>`).join('')}</select>` : ''}
     <div class="row" style="margin-top:10px"><button class="chip ${!app.voiceSlow ? 'right' : ''}" data-a="vslow" data-v="0">Normal speed</button><button class="chip ${app.voiceSlow ? 'right' : ''}" data-a="vslow" data-v="1">Slower</button></div>
     <button class="btn ghost sm" style="margin-top:10px" data-a="vtest">${I.speaker} Hear a sample</button>
