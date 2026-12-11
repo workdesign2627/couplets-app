@@ -12,6 +12,7 @@
   let activeAlertKey = null;
   let activeMatch = null;
   let sprintTimer = null;
+  let bypassCapture = false;
   let seenKeys = new Set();
 
   function loadCfg() {
@@ -204,27 +205,17 @@
   }
 
   function ensureUI() {
-    if (document.getElementById('tlw-live-fab')) return;
+    if (document.getElementById('tlw-live-modal')) return;
     const style = document.createElement('style');
     style.textContent =
-      '#tlw-live-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:2px solid var(--ink,#1d1630);background:var(--blue,#3346ff);color:#fff;font:700 15px/1 inherit;box-shadow:0 10px 24px -8px rgba(0,0,0,.45);cursor:pointer}' +
-      '#tlw-live-fab .dot{width:9px;height:9px;border-radius:50%;background:#0f9d58;border:2px solid #fff}' +
       '#tlw-live-modal{position:fixed;inset:0;z-index:60;background:rgba(15,10,25,.65);display:none;align-items:center;justify-content:center;padding:16px}' +
       '#tlw-live-modal.open{display:flex}' +
       '#tlw-live-box{width:100%;max-width:440px;max-height:90vh;overflow:auto;background:var(--paper,#fff);color:var(--ink,#1d1630);border-radius:20px;padding:20px;border:1px solid var(--line,#e9e4f0);box-shadow:0 20px 50px rgba(0,0,0,.45)}' +
       '.tlw-live-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}' +
       '.tlw-live-opt{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border-radius:12px;border:2px solid var(--line,#e9e4f0);background:var(--paper2,#fbf9ff);color:var(--ink,#1d1630);font:inherit;font-size:15px;cursor:pointer}' +
       '.tlw-live-opt.right{border-color:#0f9d58;background:rgba(15,157,88,.12)}' +
-      '.tlw-live-opt.wrong{border-color:#e5484d;background:rgba(229,72,77,.12)}' +
-      '.tlw-live-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}';
+      '.tlw-live-opt.wrong{border-color:#e5484d;background:rgba(229,72,77,.12)}';
     document.head.appendChild(style);
-
-    const fab = document.createElement('button');
-    fab.id = 'tlw-live-fab';
-    fab.type = 'button';
-    fab.innerHTML = '<span class="dot"></span><span>Live Play</span>';
-    fab.addEventListener('click', openHub);
-    document.body.appendChild(fab);
 
     const modal = document.createElement('div');
     modal.id = 'tlw-live-modal';
@@ -244,22 +235,26 @@
     if (modal) modal.classList.remove('open');
   }
 
-  function openHub() {
-    if (activeMatch) { renderMatch(); return; }
-    if (!cfg.roomCode) { renderPairScreen(); return; }
-    renderSendScreen();
+  function triggerNativeTile(action) {
+    const btn = document.querySelector('[data-a="' + action + '"]');
+    if (!btn) return;
+    bypassCapture = true;
+    btn.click();
+    bypassCapture = false;
   }
 
-  function renderPairScreen() {
+  function renderPairScreen(nextFn, statusMsg) {
     showModal(
       '<div class="tlw-live-head"><h2>Link Two Phones</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
       '<p class="small muted">Enter the same Couple Room Code on both phones once. Everything is encrypted on your devices using this code.</p>' +
+      (statusMsg ? '<p class="note">' + esc(statusMsg) + '</p>' : '') +
       '<label for="tlw-code-in">Couple Room Code</label>' +
       '<input type="text" id="tlw-code-in" placeholder="e.g. 7K9M-4P2X" value="' + esc(cfg.roomCode) + '">' +
       '<div class="row" style="margin-top:12px">' +
       '<button class="btn ghost sm" id="tlw-gen">Make New Code</button>' +
       '<button class="btn blue sm" id="tlw-save-code">Save &amp; Link</button>' +
-      '</div>'
+      '</div>' +
+      (cfg.roomCode ? '<button class="btn ghost sm" style="margin-top:10px;width:100%" id="tlw-check-now">Check for Incoming Invite</button>' : '')
     );
     document.getElementById('tlw-x').onclick = closeModal;
     document.getElementById('tlw-gen').onclick = function () {
@@ -272,35 +267,41 @@
       saveCfg();
       seenKeys.clear();
       pollNow(false);
-      renderSendScreen();
+      if (typeof nextFn === 'function') nextFn();
+      else renderPairScreen(null, 'Phones linked! Tap any 2-player game to send a live invite.');
     };
+    const chk = document.getElementById('tlw-check-now');
+    if (chk) chk.onclick = function () { pollNow(true); };
   }
 
-  function renderSendScreen(statusMsg) {
+  function requireLink(fn) {
+    if (activeMatch) { renderMatch(); return; }
+    if (!cfg.roomCode) { renderPairScreen(fn); return; }
+    fn();
+  }
+
+  function renderSprintChoice() {
     showModal(
-      '<div class="tlw-live-head"><h2>Live 2-Player Games</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
-      '<p class="small muted">Linked room: <b>' + esc(cfg.roomCode) + '</b> (<button class="link" id="tlw-change-code">change</button>)</p>' +
-      (statusMsg ? '<p class="note">' + esc(statusMsg) + '</p>' : '') +
-      '<div class="tlw-live-grid">' +
-      '<button class="btn coral sm" id="tlw-m-quiz">5-Word Quiz</button>' +
-      '<button class="btn blue sm" id="tlw-m-duel">Couch Duel (10)</button>' +
-      '<button class="btn coral sm" id="tlw-m-sprint">Synonym Sprint</button>' +
-      '<button class="btn blue sm" id="tlw-m-story">Micro-Story</button>' +
-      '</div>' +
-      '<button class="btn ghost sm" style="margin-top:12px;width:100%" id="tlw-check-now">Check for Incoming Invite</button>'
+      '<div class="tlw-live-head"><h2>Synonym Sprint (60s)</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
+      '<p class="small muted">Play solo for practice, or send a live 60-second duel to your partner.</p>' +
+      '<div class="row" style="margin-top:14px">' +
+      '<button class="btn ghost sm" id="tlw-sp-solo">Play Solo</button>' +
+      '<button class="btn coral sm" id="tlw-sp-live">Live 2-Player</button>' +
+      '</div>'
     );
     document.getElementById('tlw-x').onclick = closeModal;
-    document.getElementById('tlw-change-code').onclick = renderPairScreen;
-    document.getElementById('tlw-m-quiz').onclick = function () { sendChallenge('quiz', 5); };
-    document.getElementById('tlw-m-duel').onclick = function () { sendChallenge('duel', 10); };
-    document.getElementById('tlw-m-sprint').onclick = function () { sendChallenge('sprint', 40); };
-    document.getElementById('tlw-m-story').onclick = startStoryCompose;
-    document.getElementById('tlw-check-now').onclick = function () { pollNow(true); };
+    document.getElementById('tlw-sp-solo').onclick = function () {
+      closeModal();
+      triggerNativeTile('sprint');
+    };
+    document.getElementById('tlw-sp-live').onclick = function () {
+      requireLink(function () { sendChallenge('sprint', 40); });
+    };
   }
 
   async function startStoryCompose() {
     try {
-      renderSendScreen('Picking 4 story words...');
+      showModal('<div class="tlw-live-head"><h2>Micro-Story Swap</h2></div><p class="small muted">Picking 4 words...</p>');
       const DB = await getWords();
       const words = buildStoryWords(DB);
       showModal(
@@ -335,13 +336,14 @@
         renderMatch();
       };
     } catch (e) {
-      renderSendScreen('Could not start story: ' + e.message);
+      showModal('<div class="tlw-live-head"><h2>Micro-Story Swap</h2><button class="btn ghost sm" id="tlw-x">Close</button></div><p class="note">' + esc(e.message) + '</p>');
+      document.getElementById('tlw-x').onclick = closeModal;
     }
   }
 
   async function sendChallenge(mode, count) {
     try {
-      renderSendScreen('Preparing ' + modeTitle(mode, count) + '...');
+      showModal('<div class="tlw-live-head"><h2>' + esc(modeTitle(mode, count)) + '</h2></div><p class="small muted">Preparing words...</p>');
       const DB = await getWords();
       const questions = mode === 'sprint' ? buildSprintQuestions(DB, count) : buildDefQuestions(DB, count);
       const challenge = { mode: mode, senderName: getPlayerName(), count: questions.length, questions: questions };
@@ -360,7 +362,8 @@
       };
       renderMatch();
     } catch (e) {
-      renderSendScreen('Could not send: ' + e.message);
+      showModal('<div class="tlw-live-head"><h2>Could Not Send</h2><button class="btn ghost sm" id="tlw-x">Close</button></div><p class="note">' + esc(e.message) + '</p>');
+      document.getElementById('tlw-x').onclick = closeModal;
     }
   }
 
@@ -410,7 +413,7 @@
         };
         renderMatch();
       } catch (e) {
-        renderSendScreen('Could not accept: ' + e.message);
+        closeModal();
       }
     };
   }
@@ -460,11 +463,9 @@
     if (turns.length >= 4) {
       showModal(
         '<div class="tlw-live-head"><h2>Story Complete!</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>' +
-        wordsHtml + storyHtml +
-        '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-again">Play Another Game</button>'
+        wordsHtml + storyHtml
       );
       document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
-      document.getElementById('tlw-again').onclick = function () { activeMatch = null; renderSendScreen(); };
       return;
     }
 
@@ -511,7 +512,7 @@
       stopSprintTimer();
       showModal(
         '<div class="tlw-live-head"><h2>Challenge Declined</h2><button class="btn ghost sm" id="tlw-done">Close</button></div>' +
-        '<p>Maybe next time! You can send another invite whenever you are both ready.</p>'
+        '<p>Maybe next time! Tap any game tile whenever you are both ready.</p>'
       );
       document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
       return;
@@ -559,10 +560,8 @@
         html += '<p>You scored <b>' + (isSprint ? mine.score + ' pts (' + mine.right + ' right)' : mine.score + '/' + mine.total + ' in ' + mine.sec + 's') + '</b>.</p>' +
           '<p class="small muted">Waiting for your partner to finish...</p>';
       }
-      html += '<button class="btn blue sm" style="margin-top:12px;width:100%" id="tlw-again">New Live Game</button>';
       showModal(html);
       document.getElementById('tlw-done').onclick = function () { activeMatch = null; closeModal(); };
-      document.getElementById('tlw-again').onclick = function () { activeMatch = null; renderSendScreen(); };
       return;
     }
 
@@ -632,7 +631,7 @@
       const rc = await getRoomCrypto(cfg.roomCode);
       const rows = await sbFetch('live_challenges?room_hash=eq.' + rc.roomHash + '&order=created_at.desc&limit=5', rc.roomHash);
       if (!rows || !rows.length) {
-        if (manual) renderSendScreen('No incoming invites yet.');
+        if (manual) renderPairScreen(null, 'No incoming invites yet.');
         return;
       }
       const latest = rows[0];
@@ -667,11 +666,35 @@
           return;
         }
       }
-      if (manual) renderSendScreen('No new incoming invites.');
+      if (manual) renderPairScreen(null, 'No new incoming invites.');
     } catch (e) {
-      if (manual) renderSendScreen('Check failed: ' + e.message);
+      if (manual) renderPairScreen(null, 'Check failed: ' + e.message);
     }
   }
+
+  // Intercept Home screen game tiles cleanly without duplicating buttons
+  document.addEventListener('click', function (e) {
+    if (bypassCapture) return;
+    const btn = e.target && e.target.closest ? e.target.closest('[data-a]') : null;
+    if (!btn) return;
+    const action = btn.getAttribute('data-a');
+    if (action === 'challenge') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      requireLink(function () { sendChallenge('quiz', 5); });
+    } else if (action === 'duel') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      requireLink(function () { sendChallenge('duel', 10); });
+    } else if (action === 'sprint') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      renderSprintChoice();
+    } else if (action === 'story') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      requireLink(startStoryCompose);
+    } else if (action === 'enter') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      renderPairScreen();
+    }
+  }, true);
 
   window.addEventListener('DOMContentLoaded', function () {
     ensureUI();
