@@ -409,11 +409,10 @@ V.home = () => {
   <div class="sec"><h2>Together</h2>
     <div class="tiles">
       <button class="tile wide" data-a="secret">${I.secret}<div><b>Today's secret word</b><br><span>${secret ? (secret.status === 'open' ? `Slip it into a text to ${esc(partnerName(p))} before 9 p.m.` : 'Played today: ' + esc(missionLabel(secret.status))) : 'Unlocks after your first learned word'}</span></div></button>
-      <button class="tile" data-a="challenge">${I.code}<b>Challenge ${esc(partnerName(p))}</b><span>Send a 5-question code by text</span></button>
-      <button class="tile" data-a="enter">${I.enter}<b>Enter a code</b><span>Play a challenge from your partner</span></button>
-      <button class="tile" data-a="duel">${I.duel}<b>Couch Duel</b><span>One phone, ten fast rounds</span></button>
-      <button class="tile" data-a="sprint">${I.sprint}<b>Synonym Sprint</b><span>60 seconds of everyday synonyms</span></button>
-      <button class="tile wide" data-a="story">${I.story}<div><b>Micro-Story Swap</b><br><span>A silly story from four of your words, a sentence each</span></div></button>
+      <button class="tile" data-a="challenge">${I.code}<b>Challenge ${esc(partnerName(p))}</b><span>Send a live 5-word duel</span></button>
+      <button class="tile" data-a="duel">${I.duel}<b>Couch Duel</b><span>Live 10-round duel</span></button>
+      <button class="tile" data-a="sprint">${I.sprint}<b>Synonym Sprint</b><span>60 seconds - solo or live duel</span></button>
+      <button class="tile" data-a="story">${I.story}<b>Micro-Story Swap</b><span>Four words, a sentence each</span></button>
     </div>
     <p class="small muted">Couple points: <b>${fmt(app.couplePoints || 0)}</b> · ${esc(app.profiles.map(x => x.name + ' ' + x.points).join(' · '))} · <button class="link" style="padding:0" data-a="names">Change names</button></p>
   </div>
@@ -422,6 +421,7 @@ V.home = () => {
     <div class="tiles">
       <button class="tile" data-a="match">${I.match}<b>Word Match</b><span>Six pairs against the clock</span></button>
       <button class="tile" data-a="scramble">${I.scramble}<b>Scramble</b><span>Rebuild a word from its letters</span></button>
+      <button class="tile wide" data-a="reviewwords"><div><b>Review Words</b><br><span>Learned in the last X days or words you already knew</span></div></button>
     </div></div>
   <div class="foot"><button class="link" data-a="settings">Settings</button><button class="link" data-a="about">About and sources</button></div>`;
 };
@@ -706,6 +706,7 @@ V.settings = () => {
       ${app.profiles.length > 1 ? (ui.confirmRemove ? `<p>This deletes ${esc(partnerOf(p).name)}'s progress on this phone (${nWords(E.stats(partnerOf(p), today()).total)}). Make a backup code first if it might be needed again.</p><div class="row"><button class="btn ghost" data-a="settings">Keep it</button><button class="btn coral" data-a="removeyes">Remove</button></div>`
         : `<p>${esc(partnerOf(p).name)} plays on this phone too.</p><button class="btn ghost sm" data-a="removepartner">Remove ${esc(partnerOf(p).name)} from this phone</button>`)
         : `<p>${esc(app.partnerName || 'Your partner')} plays on their own phone.</p><button class="btn ghost sm" data-a="addpartner">Add partner on this phone instead</button>`}
+      <div style="margin-top:10px"><button class="btn blue sm" data-a="linkphones">Link phones (Live Play)</button></div>
     </div>
     ${TEST_TOOLS ? `<div class="sec"><h2>Test days</h2><p class="small muted">Prototype only: jump ahead to see words come back as reviews after 1, 3, 7 and 30 days. The test day is <b>${esc(testDate())}</b>, ${off ? `${plural(off, 'day')} ahead of today` : 'the real date'}. The same buttons are on the home screen.</p>
       <div class="wrap">${JUMPS.map(n => `<button class="btn ghost sm" data-a="jump" data-d="${n}">+${plural(n, 'day')}</button>`).join('')}<button class="btn ghost sm" data-a="jump" data-d="0">Real date</button></div></div>` : ''}

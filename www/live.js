@@ -690,7 +690,7 @@
     } else if (action === 'story') {
       e.preventDefault(); e.stopImmediatePropagation();
       requireLink(startStoryCompose);
-    } else if (action === 'enter') {
+    } else if (action === 'linkphones') {
       e.preventDefault(); e.stopImmediatePropagation();
       renderPairScreen();
     }
