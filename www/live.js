@@ -243,6 +243,8 @@
     bypassCapture = false;
   }
 
+  const alerts = window.setupLiveAlerts?.(cfg, getRoomCrypto, sbFetch, pollNow);
+
   function renderPairScreen(nextFn, statusMsg) {
     showModal(
       '<div class="tlw-live-head"><h2>Link Two Phones</h2><button class="btn ghost sm" id="tlw-x">Close</button></div>' +
@@ -254,15 +256,20 @@
       '<button class="btn ghost sm" id="tlw-gen">Make New Code</button>' +
       '<button class="btn blue sm" id="tlw-save-code">Save &amp; Link</button>' +
       '</div>' +
-      (cfg.roomCode ? '<button class="btn ghost sm" style="margin-top:10px;width:100%" id="tlw-check-now">Check for Incoming Invite</button>' : '')
+      (cfg.roomCode ? '<button class="btn ghost sm" style="margin-top:10px;width:100%" id="tlw-check-now">Check for Incoming Invite</button><div id="tlw-alerts"></div>' : '')
     );
     document.getElementById('tlw-x').onclick = closeModal;
     document.getElementById('tlw-gen').onclick = function () {
       document.getElementById('tlw-code-in').value = randomCode();
     };
-    document.getElementById('tlw-save-code').onclick = function () {
+    alerts?.render();
+    document.getElementById('tlw-save-code').onclick = async function () {
       const val = document.getElementById('tlw-code-in').value.trim().toUpperCase();
       if (val.length < 4) return;
+      if (val !== cfg.roomCode) {
+        try { await alerts?.beforeRelink(); }
+        catch { renderPairScreen(nextFn, 'Could not disconnect alerts. Check your connection and try again.'); return; }
+      }
       cfg.roomCode = val;
       saveCfg();
       seenKeys.clear();
