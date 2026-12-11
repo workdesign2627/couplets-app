@@ -689,7 +689,14 @@ function setScramble(g) {
 V.settings = () => {
   const p = P();
   const off = app.dayOffset || 0;
+  const release = webRelease();
   return topBar('Settings') + `
+    <div class="sec" style="margin-top:4px"><h2>App updates</h2>
+      ${release ? `<p class="small muted">Web build ${release.slice(0, 7)}</p>` : ''}
+      <button class="btn ghost sm" data-a="checkupdate">Check for updates</button>
+      <p id="update-status" class="small muted" role="status" hidden></p>
+      <button class="btn sm" id="apply-update" data-a="applyupdate" hidden>Open updated app</button>
+    </div>
     <form id="names" class="sec" style="margin-top:4px" autocomplete="off" novalidate><h2>Names</h2>
       <label for="s-mine">Your name</label><input id="s-mine" type="text" maxlength="20" autocapitalize="words" value="${esc(p.name)}" aria-describedby="n-err">
       <label for="s-theirs">Your partner's name${partnerOf(p) ? ' (plays on this phone)' : ' (plays on their own phone)'}</label><input id="s-theirs" type="text" maxlength="20" autocapitalize="words" value="${esc(partnerOf(p) ? partnerOf(p).name : (app.partnerName || ''))}" aria-describedby="n-err">
@@ -711,11 +718,6 @@ V.settings = () => {
     ${TEST_TOOLS ? `<div class="sec"><h2>Test days</h2><p class="small muted">Prototype only: jump ahead to see words come back as reviews after 1, 3, 7 and 30 days. The test day is <b>${esc(testDate())}</b>, ${off ? `${plural(off, 'day')} ahead of today` : 'the real date'}. The same buttons are on the home screen.</p>
       <div class="wrap">${JUMPS.map(n => `<button class="btn ghost sm" data-a="jump" data-d="${n}">+${plural(n, 'day')}</button>`).join('')}<button class="btn ghost sm" data-a="jump" data-d="0">Real date</button></div></div>` : ''}
     ${backupSection()}
-    <div class="sec"><h2>App updates</h2>
-      <button class="btn ghost sm" data-a="checkupdate">Check for updates</button>
-      <p id="update-status" class="small muted" role="status" hidden></p>
-      <button class="btn sm" id="apply-update" data-a="applyupdate" hidden>Open updated app</button>
-    </div>
     <div class="sec"><h2>Start over</h2>${ui.confirmReset ? `<p>This erases all progress on this phone, including any kept copies.</p><div class="row"><button class="btn ghost" data-a="settings">Keep it</button><button class="btn coral" data-a="resetyes">Erase</button></div>` : `<button class="btn ghost sm" data-a="reset">Erase all progress</button>`}</div>`;
 };
 
@@ -782,7 +784,7 @@ V.about = () => topBar('About') + `
     <li>Profanity filter: List of Dirty, Naughty, Obscene and Otherwise Bad Words, CC BY 4.0.</li>
     <li>1,989 example sentences and 1,370 quiz sentences were written fresh for The Last Word.</li>
   </ul>
-  <p class="small muted">Version ${esc(APP_VERSION)}${TEST_TOOLS ? ' (prototype, with test tools)' : ''}.</p>
+  <p class="small muted">${webRelease() ? `Web build ${webRelease().slice(0, 7)}` : `Version ${esc(APP_VERSION)}`}${TEST_TOOLS ? ' (prototype, with test tools)' : ''}.</p>
   <p class="small muted">The Last Word is not affiliated with Merriam-Webster or Cambridge. The word list was chosen so that every word is a standard dictionary entry; their definitions are not copied.</p>`;
 
 V.copy = () => '';
@@ -1054,17 +1056,21 @@ A.hard = d => { P().hardMode = d.v === '1'; save(); render(); };
 A.voice = d => { app.voice = d.v === '1'; save(); render(); };
 A.vslow = d => { app.voiceSlow = d.v === '1'; save(); render(); speak('serendipity'); };
 A.vtest = () => speak("Here is how your words will sound: serendipity.");
+function webRelease() {
+  const release = document.querySelector('meta[name="tlw-release"]')?.content || '';
+  return /^[a-f0-9]{40}$/.test(release) ? release : '';
+}
 A.checkupdate = async (d, button) => {
   const status = document.getElementById('update-status');
   const apply = document.getElementById('apply-update');
   status.hidden = false;
   apply.hidden = true;
-  const installed = document.querySelector('meta[name="tlw-release"]')?.content;
+  const installed = webRelease();
   if (window.Capacitor?.isNativePlatform?.()) {
     status.textContent = 'Update this installed APK by installing a newer signed build.';
     return;
   }
-  if (!/^[a-f0-9]{40}$/.test(installed || '')) {
+  if (!installed) {
     status.textContent = 'Update checks are available on the published web app.';
     return;
   }
