@@ -20,7 +20,7 @@
   var REVIEW_CAP = 25;                     // learning and mastered reviews a day
   var SPOT_CAP = 5;                        // spot checks of Known words a day (on top of the cap)
   var T = { up: 30, cap: 480, down: 200 }; // difficulty pointer steps (tuned in test_engine.js)
-  var DB_SIZE = 10000;
+  var DB_SIZE = 10001;
 
   // ------------------------------------------------------------ helpers
   function rngFrom(seed) {               // small deterministic PRNG (mulberry32)
