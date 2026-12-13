@@ -1,0 +1,8 @@
+google-services.json
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+*.p12
+.env*
+*.pem
+supabase/.temp/

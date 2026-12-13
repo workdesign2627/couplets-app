@@ -23,6 +23,13 @@ jobs:
           if [ -f assets/splash.png ]; then cp -f assets/splash.png www/assets/splash.png; fi
           rm -rf android/app/src/main/res/mipmap-* android/app/src/main/res/drawable-port-* android/app/src/main/res/drawable-land-*
           npx -y @capacitor/assets generate --android
+      - name: Configure optional Android notifications
+        env:
+          FIREBASE_CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG" ]; then
+            printf '%s' "$FIREBASE_CONFIG" | base64 --decode > android/app/google-services.json
+          fi
       - run: npx cap sync android
       - run: |
           cd android
