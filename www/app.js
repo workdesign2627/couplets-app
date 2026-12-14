@@ -797,7 +797,7 @@ V.settings = () => {
       ${app.profiles.length > 1 ? (ui.confirmRemove ? `<p>This deletes ${esc(partnerOf(p).name)}'s progress on this phone (${nWords(E.stats(partnerOf(p), today()).total)}). Make a backup code first if it might be needed again.</p><div class="row"><button class="btn ghost" data-a="settings">Keep it</button><button class="btn coral" data-a="removeyes">Remove</button></div>`
         : `<p>${esc(partnerOf(p).name)} plays on this phone too.</p><button class="btn ghost sm" data-a="removepartner">Remove ${esc(partnerOf(p).name)} from this phone</button>`)
         : `<p>${esc(app.partnerName || 'Your partner')} plays on their own phone.</p><button class="btn ghost sm" data-a="addpartner">Add partner on this phone instead</button>`}
-      <div style="margin-top:10px"><button class="btn blue sm" data-a="linkphones">Link phones (Live Play)</button></div>
+      <div style="margin-top:10px"><button class="btn blue sm" data-a="linkphones">Link phones (Live Play)</button><button class="btn ghost sm" style="margin-left:8px" data-a="enablepush">Enable Lock-Screen Alerts</button></div>
     </div>
     ${TEST_TOOLS ? `<div class="sec"><h2>Test days</h2><p class="small muted">Prototype only: jump ahead to see words come back as reviews after 1, 3, 7 and 30 days. The test day is <b>${esc(testDate())}</b>, ${off ? `${plural(off, 'day')} ahead of today` : 'the real date'}. The same buttons are on the home screen.</p>
       <div class="wrap">${JUMPS.map(n => `<button class="btn ghost sm" data-a="jump" data-d="${n}">+${plural(n, 'day')}</button>`).join('')}<button class="btn ghost sm" data-a="jump" data-d="0">Real date</button></div></div>` : ''}

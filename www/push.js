@@ -1,109 +1,123 @@
 (function () {
   'use strict';
-  const key = 'tlw_push_v1';
-  const native = window.Capacitor?.isNativePlatform?.();
-  const android = native && window.Capacitor.Plugins.LiveAlerts;
-  const web = !native && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  let busy = false;
 
-  window.setupLiveAlerts = function (cfg, getRoomCrypto, sbFetch, poll) {
-    function saved() {
-      try { return JSON.parse(localStorage.getItem(key) || 'null'); }
-      catch { return null; }
+  const SUPABASE_URL = 'https://abfqqrxcxmyzianhvrfc.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_3EimreL7piGk7Z1gG65MAw_9mFJve24';
+  const VAPID_PUBLIC = 'BOaoCWhunV5X8MzioM2oeJ2VVFSr8qXVdvZ_DnllKUFFvBo3e6ehGlqpC5obO01JQ7O7GL5d_Ir5n6v6V5yMCd0';
+  const CFG_KEY = 'tlw_live_cfg_v1';
+
+  const origFetch = window.fetch.bind(window);
+
+  function loadCfg() {
+    try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  async function roomHashOf(code) {
+    const clean = String(code || '').trim().toUpperCase();
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tlw-room:' + clean));
+    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function urlB64ToUint8(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function syncSubscription(promptUser) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (promptUser) alert('Lock-screen alerts on iPhone require opening The Last Word from your Home Screen icon (iOS 16.4+).');
+      return;
     }
-    const rpc = (room, data) => sbFetch('rpc/set_live_alert', room, {
-      method: 'POST', body: JSON.stringify(data)
-    });
-
-    async function update(enable, prompt) {
-      if (busy) throw new Error('Please wait for the current update.');
-      busy = true;
-      try {
-        const previous = saved();
-        const secret = previous?.secret || localStorage.getItem(key + '_pending') || crypto.randomUUID();
-        const roomCode = cfg.roomCode;
-        let target = null;
-        let subscription;
-        if (enable && native) {
-          if (!android) throw new Error('Use the Chrome web app for alerts on this build.');
-          target = (await android.registerDevice({ prompt })).token;
-        } else if (enable) {
-          if (!web) throw new Error('Open the app from your Home Screen on iOS 16.4+ or use Chrome on Android.');
-          // iOS requires the permission request directly inside the tap handler.
-          const permission = prompt ? await Notification.requestPermission() : Notification.permission;
-          if (permission !== 'granted') throw new Error('Allow notifications in device settings, then try again.');
-          await navigator.serviceWorker.register('./push-sw.js');
-          const manager = (await navigator.serviceWorker.ready).pushManager;
-          subscription = await manager.getSubscription();
-          if (!subscription && prompt) {
-            const publicKey = await sbFetch('rpc/live_alert_key', (await getRoomCrypto(roomCode)).roomHash, {method:'POST', body:'{}'});
-            if (!/^[A-Za-z0-9_-]{87}$/.test(publicKey)) throw new Error('Web alerts need server setup.');
-            const bytes = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '=');
-            subscription = await manager.subscribe({ userVisibleOnly: true,
-              applicationServerKey: Uint8Array.from(bytes, c => c.charCodeAt(0)) });
-          }
-          if (!subscription) throw new Error('Please turn alerts on again.');
-          target = subscription.endpoint;
-        }
-        const room = (await getRoomCrypto(roomCode)).roomHash;
-        if (enable && !previous) localStorage.setItem(key + '_pending', secret);
-        await rpc(room, { device: cfg.deviceId, capability: secret, destination: target });
-        if (enable) {
-          localStorage.setItem(key, JSON.stringify({secret, target, checked: Date.now()}));
-        } else {
-          localStorage.removeItem(key);
-          localStorage.removeItem(key + '_pending');
-          if (web) {
-            const reg = await navigator.serviceWorker.getRegistration('./push-sw.js');
-            await (await reg?.pushManager.getSubscription())?.unsubscribe();
-          }
-          if (android) await android.disable();
-        }
-      } finally {
-        busy = false;
+    const cfg = loadCfg();
+    if (!cfg.roomCode || !cfg.deviceId) {
+      if (promptUser) alert('Link your two phones first under Settings -> Link phones (Live Play).');
+      return;
+    }
+    try {
+      let perm = Notification.permission;
+      if (perm === 'default' && promptUser) perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        if (promptUser) alert('Notifications are blocked. Allow them in iPhone Settings -> Notifications -> The Last Word.');
+        return;
       }
+      await navigator.serviceWorker.register('./sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlB64ToUint8(VAPID_PUBLIC)
+        });
+      }
+      const rh = await roomHashOf(cfg.roomCode);
+      await origFetch(SUPABASE_URL + '/rest/v1/push_subscriptions?on_conflict=room_hash,device_id', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates',
+          'x-room-hash': rh
+        },
+        body: JSON.stringify({
+          room_hash: rh,
+          device_id: cfg.deviceId,
+          subscription: sub.toJSON(),
+          updated_at: new Date().toISOString()
+        })
+      });
+      if (promptUser) alert('Lock-screen alerts are enabled on this phone!');
+    } catch (e) {
+      if (promptUser) alert('Could not enable alerts: ' + e.message);
     }
+  }
 
-    function render() {
-      const area = document.getElementById('tlw-alerts');
-      if (!area) return;
-      const on = !!saved();
-      area.innerHTML = '<p class="small muted" role="status"></p><button class="btn ghost sm"></button>';
-      const status = area.querySelector('p');
-      const button = area.querySelector('button');
-      const blocked = web && Notification.permission === 'denied';
-      status.textContent = blocked ? 'Notifications are blocked in device settings.' :
-        on ? 'Live Play alerts enabled on this device.' : 'Get a private lock-screen alert for new invitations.';
-      button.textContent = on ? 'Turn off alerts' : 'Turn on alerts';
-      button.onclick = async () => {
-        button.disabled = true;
-        try {
-          await update(!on, true);
-          render();
-        } catch (e) {
-          status.textContent = e.message.startsWith('Supabase') ? 'Could not save alerts. Check the server setup.' : e.message;
-          button.disabled = false;
-        }
-      };
-    }
-
-    if (web) navigator.serviceWorker.addEventListener('message', e => {
-      if (e.data === 'check-live-invites') poll(false);
-    });
-    async function refresh() {
-      const state = saved();
-      if (!state || !cfg.roomCode || busy) return;
-      try {
-        const target = native ? (await android.registerDevice({prompt:false})).token :
-          (await (await navigator.serviceWorker.getRegistration('./push-sw.js'))?.pushManager.getSubscription())?.endpoint;
-        if (target !== state.target || Date.now() - state.checked > 86400000) await update(true, false);
-      } catch { /* Retry on resume. Live Play polling remains independent. */ }
-    }
-    refresh();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-    return {render, beforeRelink: async () => {
-      if (busy) throw new Error('Please wait for the alert update.');
-      if (saved() || localStorage.getItem(key + '_pending')) await update(false, false);
-    }};
+  // Trigger send-push whenever a new Live Challenge or Story turn is sent
+  window.fetch = function (input, init) {
+    const resP = origFetch(input, init);
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = (init && init.method ? init.method : 'GET').toUpperCase();
+      const bodyStr = init && typeof init.body === 'string' ? init.body : '';
+      if (url.indexOf('/rest/v1/live_challenges') !== -1 && (method === 'POST' || (method === 'PATCH' && bodyStr.indexOf('"payload"') !== -1))) {
+        resP.then(async function (res) {
+          if (!res.ok) return;
+          const cfg = loadCfg();
+          if (!cfg.roomCode || !cfg.deviceId) return;
+          const rh = await roomHashOf(cfg.roomCode);
+          origFetch(SUPABASE_URL + '/functions/v1/send-push', {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': 'Bearer ' + SUPABASE_KEY,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              room_hash: rh,
+              sender_id: cfg.deviceId,
+              title: 'The Last Word',
+              body: 'New Live Challenge! Tap to play.'
+            })
+          }).catch(function () {});
+        }).catch(function () {});
+      }
+    } catch (e) {}
+    return resP;
   };
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-a="enablepush"]') : null;
+    if (btn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      syncSubscription(true);
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', function () {
+    syncSubscription(false);
+  });
 })();
