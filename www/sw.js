@@ -25,3 +25,6 @@ self.addEventListener('notificationclick', function (event) {
     })
   );
 });
+self.addEventListener('install',function(){self.skipWaiting();});
+self.addEventListener('activate',function(e){e.waitUntil(clients.claim());});
+self.addEventListener('fetch',function(e){if(e.request.method==='GET'){if(e.request.url.startsWith(self.location.origin))e.respondWith(fetch(e.request));}});
