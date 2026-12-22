@@ -23,37 +23,14 @@
     });
   }
 
-  function toggle(word) {
-    const w = String(word || '').trim();
-    if (!w) return;
-    const list = load();
-    const i = findIdx(list, w);
-    if (i !== -1) {
-      if (confirm('Remove flag from "' + w + '"?')) {
-        list.splice(i, 1);
-        save(list);
-        refresh();
-      }
-      return;
-    }
-    const note = prompt('Flag "' + w + '" to edit later.\nOptional note (e.g. awkward definition, wrong example):', '');
-    if (note === null) return;
-    list.unshift({
-      word: w,
-      note: String(note || '').trim(),
-      date: new Date().toISOString().slice(0, 10)
-    });
-    save(list);
-    refresh();
-  }
-
+  function toggle(word) { const w = String(word || '').trim(); if (!w) return; const list = load(); const i = findIdx(list, w); if (i !== -1) { list.splice(i, 1); } else { list.unshift({ word: w, note: '', date: new Date().toISOString().slice(0, 10) }); } save(list); refresh(); }
   function styleBtn(b, on) {
     b.textContent = on ? '\u2691 Flagged' : '\u2690 Flag word';
     b.style.cssText =
       'display:inline-flex;align-items:center;gap:4px;margin:6px 0 8px;padding:5px 11px;' +
       'font-size:12px;font-weight:600;border-radius:999px;cursor:pointer;line-height:1.2;' +
       (on
-        ? 'background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.55);'
+        ? 'background:rgba(239,68,68,0.25);color:#f87171;border:1px solid rgba(239,68,68,0.75);'
         : 'background:rgba(255,255,255,0.06);color:#cbd5e1;border:1px solid rgba(255,255,255,0.18);');
   }
 
