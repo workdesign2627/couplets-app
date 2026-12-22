@@ -59,9 +59,9 @@
 
   function addButtons() {
     const list = load();
-    document.querySelectorAll('.w').forEach(function (el) {
+    document.querySelectorAll('.w,.word').forEach(function (el) {
       const w = (el.textContent || '').trim();
-      if (!w || w.length > 40 || !/^[A-Za-z]/.test(w) || el.closest('.slot,.slots') || !/^H[12]$/.test(el.tagName) || el.parentElement.textContent.indexOf('Tap below to check') !== -1) return;
+      if (!w || w.length > 40 || !/^[A-Za-z]/.test(w) || el.closest('.slot,.slots') || (function(c){return !c || (!c.querySelector('.pos') ? c.textContent.indexOf('Meaning') === -1 : false);})(el.closest('.card,#tlw-rev-box') || el.parentElement) || el.parentElement.textContent.indexOf('Tap below to check') !== -1) return;
       let b = el.nextElementSibling;
       if (!b || !b.classList || !b.classList.contains('tlw-flag-btn')) {
         b = document.createElement('button');
